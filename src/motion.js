@@ -1,39 +1,66 @@
-// Browsers without an explicit prompt start sending data when we subscribe.
-// Safari may reject a first-time request until it has a user gesture.
+// iPadOS can use a desktop user agent. Don't probe iOS permission outside
+// a gesture: some WebKit versions return "denied" instead of throwing.
+function isAppleTouchDevice(nav) {
+  return (
+    /iPhone|iPad|iPod/.test(nav?.userAgent) ||
+    (nav?.maxTouchPoints > 1 &&
+      (nav.platform === "MacIntel" || /Macintosh/.test(nav.userAgent)))
+  );
+}
+
 export function startMotion(target, signal, onMotion, notify) {
   const motion = target.DeviceMotionEvent;
-  if (!motion) return;
+  if (!motion || signal.aborted) return;
   const options = { signal, capture: true, passive: true };
+  const appleTouch = isAppleTouchDevice(target.navigator);
 
-  function retry() {
-    // A single tap can generate both touchend and click.
-    target.removeEventListener("touchend", retry, options);
-    target.removeEventListener("click", retry, options);
+  function listen() {
+    target.addEventListener("devicemotion", onMotion, { signal });
+  }
+
+  function waitForTap() {
+    notify("Tap anywhere to enable tilt", 0);
+    target.addEventListener("touchend", onTap, options);
+    target.addEventListener("click", onTap, options);
+  }
+
+  function onTap(event) {
+    // If activation hasn't reached touchend, let the following click handle it.
+    if (
+      event.type === "touchend" &&
+      target.navigator?.userActivation?.isActive === false
+    )
+      return;
+    target.removeEventListener("touchend", onTap, options);
+    target.removeEventListener("click", onTap, options);
+    notify("");
+    // Call the native API on the original event stack, before any await.
     request(true);
   }
 
   async function request(fromGesture) {
-    if (typeof motion.requestPermission === "function") {
-      let permission;
-      try {
-        permission = await motion.requestPermission();
-      } catch (error) {
-        if (signal.aborted) return;
-        if (!fromGesture && error?.name === "NotAllowedError") {
-          target.addEventListener("touchend", retry, options);
-          target.addEventListener("click", retry, options);
-          notify("Tap anywhere to enable tilt");
-          return;
-        }
-      }
+    let permission;
+    try {
+      permission = await motion.requestPermission();
+    } catch (error) {
       if (signal.aborted) return;
-      if (permission !== "granted") {
-        notify("Motion unavailable · Drag to aim");
-        return;
-      }
+      if (!fromGesture && error?.name === "NotAllowedError")
+        return waitForTap();
+      notify("Couldn’t request motion access. Drag to aim.", 5000);
+      return;
     }
-    target.addEventListener("devicemotion", onMotion, { signal });
+    if (signal.aborted) return;
+    if (permission === "granted") listen();
+    else
+      notify(
+        appleTouch
+          ? "Motion access blocked. Check Safari’s site settings or drag to aim."
+          : "Motion access denied. Drag to aim.",
+        6000,
+      );
   }
 
+  if (typeof motion.requestPermission !== "function") return listen();
+  if (appleTouch) return waitForTap();
   return request(false);
 }

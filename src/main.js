@@ -82,10 +82,11 @@ function hud() {
   );
   $("reload").classList.toggle("loading", s.reload > 0);
 }
-function message(text) {
+function message(text, duration = 2400) {
   $("notice").textContent = text;
   clearTimeout(timeout);
-  timeout = setTimeout(() => ($("notice").textContent = ""), 2400);
+  if (text && duration)
+    timeout = setTimeout(() => ($("notice").textContent = ""), duration);
 }
 let audio,
   muted = false;

@@ -291,8 +291,19 @@ i.empty {
   color: var(--gold);
 }
 #notice {
-  top: 75%;
+  top: 73%;
+  width: max-content;
+  max-width: min(76vw, 22rem);
   text-align: center;
+  text-wrap: balance;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 8px #000;
+}
+#notice:not(:empty) {
+  padding: 0.35rem 0.75rem;
+  border-radius: 6px;
+  background: #080b15cc;
 }
 dialog {
   width: min(350px, 70vw);

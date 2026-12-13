@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { startMotion } from "../src/motion.js";
 
-async function setup(api) {
+async function setup(api, navigator) {
   const target = new EventTarget();
   target.DeviceMotionEvent = api;
+  target.navigator = navigator;
   const controller = new AbortController();
   const received = [];
   const notices = [];
@@ -71,5 +72,59 @@ test("gesture-only permission retries once for a tap, even when it also fires cl
 test("unavailable sensors do not register a handler", async () => {
   const { emit, received } = await setup(undefined);
   emit("devicemotion");
+  assert.deepEqual(received, []);
+});
+
+test("iPhone and desktop-mode iPad never probe before the first tap", async () => {
+  for (const navigator of [
+    { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" },
+    { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X)", maxTouchPoints: 5 },
+  ]) {
+    let calls = 0;
+    let activated = false;
+    const { emit, received, notices } = await setup(
+      {
+        requestPermission: async () => {
+          calls++;
+          return activated ? "granted" : "denied";
+        },
+      },
+      navigator,
+    );
+    assert.equal(calls, 0);
+    assert.deepEqual(notices, ["Tap anywhere to enable tilt"]);
+    activated = true;
+    emit("touchend");
+    assert.equal(calls, 1);
+    activated = false;
+    emit("click");
+    await Promise.resolve();
+    emit("devicemotion");
+    assert.equal(calls, 1);
+    assert.deepEqual(received, ["devicemotion"]);
+  }
+});
+
+test("waits for activation and respects an iPhone denial", async () => {
+  let calls = 0;
+  const userActivation = { isActive: false };
+  const { emit, received, notices } = await setup(
+    {
+      requestPermission: async () => {
+        calls++;
+        return "denied";
+      },
+    },
+    { userAgent: "iPhone", userActivation },
+  );
+  emit("touchend");
+  assert.equal(calls, 0);
+  userActivation.isActive = true;
+  emit("click");
+  await Promise.resolve();
+  emit("devicemotion");
+  emit("click");
+  assert.equal(calls, 1);
+  assert.match(notices.at(-1), /blocked/);
   assert.deepEqual(received, []);
 });

@@ -6,13 +6,13 @@ Aim at the figures emerging from cover in a moonlit churchyard. The 60-second cl
 
 ## Controls
 
-- Tilt aiming starts automatically when the game loads. If your browser requires a gesture, tap anywhere in the game to request motion access. Allow access if prompted. Hold the device in a comfortable position as the first reading sets the center. Pause and resume to recalibrate.
+- On iPhone or iPad, tap anywhere in the game and choose Allow if Safari asks for motion access. Safari requires a gesture for the permission request and can reject an automatic request without showing a prompt. Other browsers start tilt aiming on load when supported. Hold the device in a comfortable position as the first reading sets the center. Pause and resume to recalibrate.
 - Drag on the scene to aim with a mouse or touchscreen. Tap the red button or press Space to fire.
 - Tap the circular arrow or press R to reload early. Tap pause or press Escape to pause.
 
 ## Local development
 
-Use Node 24 LTS and npm 11. From this checkout, run `npm ci` then `npm run dev`. The browser needs WebGL 2. Motion sensors generally require HTTPS or localhost. Drag aiming works without sensor access.
+Use Node 24 LTS and npm 11. From this checkout, run `npm ci` then `npm run dev`. The browser needs WebGL 2. Motion sensors generally require HTTPS or localhost. Drag aiming works without sensor access. If Safari blocks motion after a tap, check the website’s permissions in Safari and reload the page.
 
 `npm run build` creates a portable static build in `dist/` with relative URLs. Run `npm run preview` to serve that directory. Fonts and assets are local. There are no server-side game services or analytics.
 

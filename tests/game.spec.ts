@@ -70,43 +70,65 @@ test("explains missing WebGL", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("WebGL 2 is unavailable");
 });
 
-test("requests motion on load and aims without a button", async ({
+test("motion starts on the first tap on iOS and on load where supported", async ({
   page,
   browserName,
-}) => {
+}, info) => {
+  const appleTouch = ["ios", "tablet"].includes(info.project.name);
   const gestureRequired = browserName === "webkit";
-  await page.addInitScript((needsGesture) => {
-    let calls = 0;
-    Object.defineProperty(window, "DeviceMotionEvent", {
-      configurable: true,
-      value: {
-        requestPermission: async () => {
-          document.documentElement.dataset.motionRequested = String(++calls);
-          if (needsGesture && calls === 1)
-            throw new DOMException("Requires a gesture", "NotAllowedError");
-          return "granted";
+  await page.addInitScript(
+    ({ appleTouch, gestureRequired }) => {
+      let calls = 0;
+      let inGesture = false;
+      const activate = (event: Event) => {
+        if (!event.isTrusted) return;
+        inGesture = true;
+        setTimeout(() => {
+          inGesture = false;
+        }, 0);
+      };
+      // Safari can silently deny a pre-gesture request. Model the native
+      // permission boundary with a trusted click or touchend in the page.
+      for (const name of ["touchend", "click"]) {
+        window.addEventListener(name, activate, true);
+      }
+      Object.defineProperty(window, "DeviceMotionEvent", {
+        configurable: true,
+        value: {
+          requestPermission: async () => {
+            document.documentElement.dataset.motionRequested = String(++calls);
+            if (appleTouch && !inGesture && !navigator.userActivation?.isActive)
+              return "denied";
+            if (gestureRequired && !appleTouch && calls === 1)
+              throw new DOMException("Requires a gesture", "NotAllowedError");
+            return "granted";
+          },
         },
-      },
-    });
-  }, gestureRequired);
+      });
+    },
+    { appleTouch, gestureRequired },
+  );
   await page.goto("./");
   test.skip(
     await page.getByText(/WebGL 2 is unavailable/).isVisible(),
     "WebGL unavailable",
   );
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-motion-requested",
-    "1",
-  );
+  const html = page.locator("html");
   if (gestureRequired) {
-    const canvas = page.locator("canvas");
-    if (test.info().project.use.hasTouch) await canvas.tap();
-    else await canvas.click();
-    await expect(page.locator("html")).toHaveAttribute(
-      "data-motion-requested",
-      "2",
+    await expect(page.locator("#notice")).toHaveText(
+      "Tap anywhere to enable tilt",
     );
+    if (appleTouch)
+      await expect(html).not.toHaveAttribute("data-motion-requested", /.+/);
+    else await expect(html).toHaveAttribute("data-motion-requested", "1");
+    const canvas = page.locator("canvas");
+    if (info.project.use.hasTouch) await canvas.tap();
+    else await canvas.click();
   }
+  await expect(html).toHaveAttribute(
+    "data-motion-requested",
+    gestureRequired && !appleTouch ? "2" : "1",
+  );
   await expect(page.locator("#tilt")).toHaveCount(0);
   await page.evaluate(() => {
     const sample = (x: number, y: number, z: number) =>

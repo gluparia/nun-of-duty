@@ -8,4 +8,10 @@
 - Run relevant checks before committing and npm run check before every production deployment. Inspect screenshots for visual changes. Report unsupported tests explicitly. Emulation does not establish physical device support.
 - Run checks locally or on authorized self-hosted infrastructure. Never configure or use GitHub-hosted runners without explicit approval. Do not add paid CI or testing services.
 - Update README.md alongside changes and record significant architectural decisions and tradeoffs.
-- Keep hosting APIs out of game logic. Preserve a portable static build and relative URLs. Keep Sites owner-private, publish only verified GitHub commits and never commit credentials.
+- Keep hosting APIs out of game logic. Preserve a portable static build and relative URLs. Publish only verified GitHub commits and never commit credentials.
+
+## Production target
+
+Deploy Nun of duty to the existing public ChatGPT Site `appgprj_6b1dd0144c088191953cdac1d538fa87` at https://nunofduty.giorgioluparia.com. Use the project ID in `.openai/hosting.json` and verify it against this ID before publishing. The original Site slug is `cube-gluparia`. Never create a second Site for a release or choose a target by display name alone.
+
+Follow the [release procedure](README.md#publishing). Preserve the public audience and custom domain. Use the public Sites deployment flow. GitHub repository visibility is independent of the game's audience.

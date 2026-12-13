@@ -1,6 +1,6 @@
 # Nun of duty
 
-[Play the owner-only game](https://cube-gluparia.amiablemite2.chatgpt.site) · [GitHub source](https://github.com/gluparia/3d-game)
+[Play Nun of duty](https://nunofduty.giorgioluparia.com) · [GitHub source](https://github.com/gluparia/3d-game)
 
 Aim at the figures emerging from cover in a moonlit churchyard. The 60-second clock starts when you aim or fire. Each hit earns 100 points. The six-shot magazine reloads automatically when empty.
 
@@ -30,6 +30,22 @@ Playwright checks both orientations, firing, pausing, restarting, WebGL recovery
 
 ## Publishing
 
-Use GitHub main as the source of truth. Follow AGENTS.md, update the documentation, inspect the screenshots and run the release checks. Push the verified commit to GitHub and confirm its full SHA against the remote. Use this same commit for the existing owner-only Site in `.openai/hosting.json`. Do not force-push or commit authentication credentials.
+| Production setting | Value |
+| --- | --- |
+| Source | [gluparia/3d-game](https://github.com/gluparia/3d-game), branch `main` |
+| Existing ChatGPT Site | Nun of duty, project `appgprj_6b1dd0144c088191953cdac1d538fa87` |
+| Audience | Public, playable without signing in |
+| Game | https://nunofduty.giorgioluparia.com |
+| Original Sites URL | https://cube-gluparia.amiablemite2.chatgpt.site |
+| Hosting manifest | `.openai/hosting.json`, static directory `dist` |
 
-Package the manifest and the matching `dist/` tree at the archive root. Save and deploy privately with the verified SHA. Confirm the live URL, version and owner-only access. To roll back, revert on GitHub, repeat the checks and deploy the resulting commit.
+1. Start from GitHub main and inspect the working tree. Follow [AGENTS.md](AGENTS.md). Install locked dependencies with `npm ci`, install the test browsers, and run `npm run check`. Inspect the screenshots for visual changes and report any unavailable tests.
+2. Commit and push to GitHub. Verify that `git rev-parse HEAD` equals the SHA returned by `git ls-remote origin refs/heads/main`. Build from that clean revision with `npm run build` if the check did not already build it.
+3. Use Sites `get_site` with the manifest project ID. Check that the ID matches the table, the audience is public and the custom hostname is attached. Resolve any mismatch before publishing. Reuse this Site for every release.
+4. Request a short-lived Sites source credential for the same project. Keep GitHub as `origin`. Push the verified commit to the Sites source repository's main branch using the Sites workflow or an authenticated Git push. Check the remote SHA. Never force-push, store tokens in Git, or put credentials in the archive.
+5. Package the manifest and built files together with `tar -cf /tmp/nun-of-duty.tar .openai/hosting.json dist`. Call `save_site_version` with the project ID, matching full commit SHA and archive. Pass the saved version ID to `deploy_site_version` for the existing public audience. Track a pending deployment with `get_deployment_status`.
+6. Confirm success, the saved source SHA, public access and an active custom domain. Open the custom HTTPS address without signing in. Verify that the game loads and the controls respond. For rollback, revert the change on GitHub and repeat the checks and release steps.
+
+### DNS
+
+Cloudflare hosts the `giorgioluparia.com` zone. The `nunofduty` CNAME points to `custom-domains.chatgpt.site` with proxying off. Preserve the verification TXT records. Routine releases reuse the mapping. If validation fails, compare the live records with the values returned by Sites for this hostname and refresh the custom domain status.

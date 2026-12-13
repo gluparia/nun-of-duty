@@ -392,31 +392,48 @@ test("a headshot stops a charge and three contacts end a run", async ({
   expect(points).toBeGreaterThan(100);
   expect(points % 2).toBe(0);
   await page.clock.fastForward(1200);
-  for (const remaining of [2, 1, 0]) {
-    await expect(hearts).toHaveCount(remaining + 1);
-    // The seeded schedule rolls the minimum interval between zombies.
-    for (let i = 0; i < 5; i++) await page.clock.fastForward(6000);
-    if (remaining === 2) {
-      await page.clock.fastForward(3240);
-      await expect(page.locator("#health")).toHaveText("2 / 2");
-      await page.screenshot({
-        path: info.outputPath("charge.png"),
-        scale: "css",
-      });
-      await rotate(page, true);
-      await page.clock.fastForward(30000);
-      await page.keyboard.press("Space");
-      await rotate(page, false);
-      await expect(hearts).toHaveCount(3);
-      await expect(page.locator("#health")).toBeVisible();
-      await expect(page.locator("#ammo .empty")).toHaveCount(1);
-      await page.clock.fastForward(850);
-    } else {
-      await page.clock.fastForward(4100);
+  // Reach 29.9 seconds with a low score. The walk must start at 30.
+  const canvas = page.locator("canvas");
+  for (let i = 0; i < 4; i++) await page.clock.fastForward(6000);
+  await page.clock.fastForward(4400);
+  await expect(canvas).toHaveAttribute("data-place", "cemetery");
+  await expect(canvas).not.toHaveAttribute("data-travel", /.+/);
+  await page.clock.fastForward(100);
+  await expect(canvas).toHaveAttribute("data-travel", "front");
+  await page.clock.fastForward(2100);
+  await expect(page.locator("#reticle")).toBeHidden();
+  await page.keyboard.press("Space");
+  await expect(page.locator("#ammo .empty")).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("walk.png"), scale: "css" });
+  await page.locator("#pause").click();
+  await page.clock.fastForward(30000);
+  await page.locator("#resume").click();
+  await expect(canvas).toHaveAttribute("data-travel", "front");
+  await page.clock.fastForward(2300);
+  await expect(canvas).toHaveAttribute("data-place", "front");
+  await expect(canvas).not.toHaveAttribute("data-travel", /.+/);
+  await page.clock.fastForward(3100);
+  await expect(page.locator("#health")).toHaveText("3 / 3");
+  await page.screenshot({ path: info.outputPath("charge.png"), scale: "css" });
+  await rotate(page, true);
+  await page.clock.fastForward(30000);
+  await page.keyboard.press("Space");
+  await rotate(page, false);
+  await expect(hearts).toHaveCount(3);
+  await expect(page.locator("#health")).toBeVisible();
+  await expect(page.locator("#ammo .empty")).toHaveCount(1);
+  await page.clock.fastForward(900);
+  await expect(hearts).toHaveCount(2);
+
+  async function waitForContacts(count: number) {
+    for (let remaining = count - 1; remaining >= 0; remaining--) {
+      // The interval between attacks changes after each walk.
+      for (let i = 0; i < 15 && (await hearts.count()) > remaining; i++)
+        await page.clock.fastForward(6000);
+      await expect(hearts).toHaveCount(remaining);
     }
-    await expect(hearts).toHaveCount(remaining);
-    if (remaining) await page.clock.fastForward(900);
   }
+  await waitForContacts(2);
   await expect(page.getByRole("heading")).toHaveText("Game over");
   await expect(page.locator("#result")).toContainText(String(points));
   await expect(page.locator("#resume")).toBeHidden();
@@ -468,13 +485,14 @@ test("a headshot stops a charge and three contacts end a run", async ({
     await expect(page.locator("#player")).toBeHidden();
     await page.locator("#resume").click();
     await page.locator("canvas").tap({ position: { x: 50, y: 120 } });
-    for (let i = 0; i < 3; i++) {
-      await page.clock.fastForward(4300);
-      if (i < 2) {
-        await page.clock.fastForward(900);
-        for (let j = 0; j < 5; j++) await page.clock.fastForward(6000);
-      }
-    }
+    await waitForContacts(3);
     await expect(page.locator("#player")).toHaveValue("Città D’Aosta");
+    await page.locator("#save-score").click();
+    await expect(page.locator("#score-list .mine b")).toHaveText("0");
+    await expect(page.locator("#score-list li")).toHaveCount(2);
+    await expect(page.locator("#score-list bdi")).toHaveText([
+      "Ada",
+      "Città D’Aosta",
+    ]);
   }
 });

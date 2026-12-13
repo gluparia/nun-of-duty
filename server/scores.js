@@ -20,13 +20,23 @@ export function leaderboard(sql, now, entry) {
       entry.score,
       now + lifetime,
     );
-    sql(
-      "DELETE FROM scores WHERE id NOT IN (SELECT id FROM scores ORDER BY score DESC, id LIMIT 50)",
-    );
   }
-  const rows = sql(
-    "SELECT name, score, run, expires FROM scores ORDER BY score DESC, id",
+  // At most 51 rows. Process in submission order so existing duplicates
+  // and new runs follow the same rule, even when timestamps match.
+  // JavaScript also handles accented letters that SQLite NOCASE misses.
+  const all = sql(
+    "SELECT id, name, score, run, expires FROM scores ORDER BY id",
   );
+  const latest = new Map();
+  for (const row of all) latest.set(row.name.toLowerCase(), row);
+  const rows = [...latest.values()]
+    .sort((a, b) => b.score - a.score || a.id - b.id)
+    .slice(0, 50);
+  if (rows.length < all.length) {
+    const kept = new Set(rows.map((row) => row.id));
+    for (const row of all)
+      if (!kept.has(row.id)) sql("DELETE FROM scores WHERE id = ?", row.id);
+  }
   const rank = entry
     ? rows.findIndex((row) => row.run === entry.run) + 1
     : null;

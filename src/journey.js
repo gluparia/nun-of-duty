@@ -9,7 +9,7 @@ import { front, nave } from "./church";
 import { garden } from "./garden";
 import { town } from "./town";
 import { landscape, paving } from "./scenery";
-import { route, stagePoints } from "./round";
+import { route, sceneSeconds } from "./round";
 
 // Fog, illumination on the masonry, sunlight direction and character rim light.
 const settings = {
@@ -221,12 +221,7 @@ export function journey(renderer, camera, players, rimLight) {
     idle = undefined;
   }
   function preload(s) {
-    if (
-      idle !== undefined ||
-      prepared ||
-      s.travel ||
-      s.score % stagePoints < stagePoints - 600
-    )
+    if (idle !== undefined || prepared || s.sceneElapsed < sceneSeconds - 6)
       return;
     const destination = (s.place + 1) % route.length;
     if (exterior[destination]) return;
@@ -249,6 +244,7 @@ export function journey(renderer, camera, players, rimLight) {
       }
       if (renderer.domElement.dataset.travel)
         delete renderer.domElement.dataset.travel;
+      preload(s);
       current.animate(t);
       camera.position.set(0, 1.65, 0);
       camera.rotation.set(0.048 + pitch, yaw, 0);
@@ -284,7 +280,6 @@ export function journey(renderer, camera, players, rimLight) {
   }
   return {
     render,
-    preload,
     get cover() {
       return current.cover;
     },

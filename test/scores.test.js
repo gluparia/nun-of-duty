@@ -22,15 +22,15 @@ const entry = (score, name = "Ada") => ({
   score,
 });
 
-test("the best 50 survive, ties go to earlier runs, no name or score deduplication", (t) => {
+test("the top 50 distinct names survive and earlier runs win ties", (t) => {
   const sql = fixture(t);
-  for (let i = 1; i <= 50; i++) leaderboard(sql, 1, entry(i));
+  for (let i = 1; i <= 50; i++) leaderboard(sql, 1, entry(i, "Ada" + i));
   const low = leaderboard(sql, 2, entry(1, "late"));
   assert.equal(low.board.rank, 0);
-  assert.equal(low.board.entries.at(-1).name, "Ada");
+  assert.equal(low.board.entries.at(-1).name, "Ada1");
   const best = leaderboard(sql, 3, entry(50, "Zoe"));
   assert.equal(best.board.rank, 2);
-  assert.equal(best.board.entries[0].name, "Ada");
+  assert.equal(best.board.entries[0].name, "Ada50");
   assert.equal(best.board.entries.at(-1).score, 2);
   assert.equal(sql("SELECT count(*) AS n FROM scores")[0].n, 50);
   assert.deepEqual(Object.keys(best.board.entries[1]), [
@@ -38,6 +38,55 @@ test("the best 50 survive, ties go to earlier runs, no name or score deduplicati
     "score",
     "submittedAt",
   ]);
+});
+
+test("a new run replaces the same name, resets expiry and changes rank even for a lower score", (t) => {
+  const sql = fixture(t);
+  leaderboard(sql, 1, entry(900, "Sofìa B"));
+  leaderboard(sql, 2, entry(500, "Luca"));
+  const replacement = submission(entry(40, "  SOFI\u0300A  B "));
+  const { board, next } = leaderboard(sql, 3, replacement);
+  assert.equal(board.rank, 2);
+  assert.equal(next, 2 + lifetime);
+  assert.deepEqual(board.entries, [
+    { name: "Luca", score: 500, submittedAt: 2 },
+    { name: "SOFÌA B", score: 40, submittedAt: 3 },
+  ]);
+  assert.equal(sql("SELECT count(*) AS n FROM scores")[0].n, 2);
+  const better = leaderboard(sql, 4, entry(950, "Sofìa B"));
+  assert.equal(better.board.rank, 1);
+  assert.equal(better.board.entries.length, 2);
+  assert.equal(better.board.entries[0].score, 950);
+  assert.equal(leaderboard(sql, lifetime + 3).board.entries.length, 1);
+  assert.equal(prune(sql, lifetime + 4), null);
+});
+
+test("a read removes old duplicates and keeps the most recent name on timestamp ties", (t) => {
+  const sql = fixture(t);
+  for (const row of [entry(800), entry(20, "ada"), entry(55, "Luca")])
+    sql(
+      "INSERT INTO scores(run,name,score,expires) VALUES (?,?,?,?)",
+      row.run,
+      row.name,
+      row.score,
+      lifetime + 10,
+    );
+  const { board } = leaderboard(sql, 15);
+  assert.deepEqual(
+    board.entries.map((row) => row.score),
+    [55, 20],
+  );
+  assert.equal(sql("SELECT count(*) AS n FROM scores")[0].n, 2);
+});
+
+test("a replacement on a full board never displaces another name", (t) => {
+  const sql = fixture(t);
+  for (let i = 1; i <= 50; i++) leaderboard(sql, 1, entry(i, "P" + i));
+  const { board } = leaderboard(sql, 2, entry(0, "P50"));
+  assert.equal(board.rank, 50);
+  assert.equal(board.entries.length, 50);
+  assert.equal(board.entries[0].score, 49);
+  assert.equal(board.entries.at(-1).score, 0);
 });
 
 test("retries do not extend expiry and a timer removes data even without players", (t) => {
@@ -52,7 +101,7 @@ test("retries do not extend expiry and a timer removes data even without players
   assert.equal(repeat.board.entries[0].score, 200);
   assert.equal(repeat.board.entries[0].submittedAt, now);
   assert.equal(repeat.next, first.next);
-  leaderboard(sql, now + 1000, entry(700));
+  leaderboard(sql, now + 1000, entry(700, "Luca"));
   assert.equal(leaderboard(sql, first.next - 1).board.refreshAfter, 1);
   assert.equal(prune(sql, first.next), first.next + 1000);
   assert.equal(sql("SELECT * FROM scores").length, 1);
@@ -64,7 +113,7 @@ test("retries do not extend expiry and a timer removes data even without players
 
 test("the earliest remaining score sets the alarm after displacement", (t) => {
   const sql = fixture(t);
-  for (let i = 0; i <= 49; i++) leaderboard(sql, i, entry(i));
+  for (let i = 0; i <= 49; i++) leaderboard(sql, i, entry(i, "Ada" + i));
   const board = leaderboard(sql, 50, entry(100));
   assert.equal(board.next, lifetime + 1);
   assert.equal(board.board.refreshAfter, lifetime - 49);
@@ -109,5 +158,10 @@ test("two clients share scores and the server rejects invalid payloads and origi
   assert.equal(other.headers.get("cache-control"), "no-store");
   assert.deepEqual((await other.json()).entries, [
     { name: "Ada", score: 90, submittedAt: 1000 },
+  ]);
+  const later = await request("POST", JSON.stringify(entry(34, " ada ")));
+  assert.equal((await later.json()).rank, 1);
+  assert.deepEqual((await (await request("GET")).json()).entries, [
+    { name: "ada", score: 34, submittedAt: 1000 },
   ]);
 });

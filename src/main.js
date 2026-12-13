@@ -71,7 +71,7 @@ const view = createRenderer(canvas, camera, () => {
 const { renderer } = view;
 const places = journey(renderer, camera, players, cast.rim);
 function target() {
-  if (s.fall || !actor.visible) return null;
+  if (s.travel || s.fall || !actor.visible) return null;
   ray.setFromCamera(center, camera);
   ray.far = 12;
   const contact = cast.intersect(ray);
@@ -144,15 +144,7 @@ function shoot() {
     play(contact.headshot ? "critical" : "impact", 0.075);
     if (points || contact.headshot)
       reward(points, contact.headshot, before - s.nun.remaining);
-    if (points) {
-      places.preload(s);
-      if (s.travel) {
-        drag = null;
-        aimX = yaw;
-        aimY = pitch;
-      }
-      contact = null;
-    }
+    if (points) contact = null;
   }
   if (!s.ammo) reload();
   hud();
@@ -277,8 +269,14 @@ function draw(dt) {
   const hearts = s.hearts,
     loading = s.reload > 0;
   const previous = s.nun,
-    place = s.place;
+    place = s.place,
+    travel = s.travel;
   step(s, dt);
+  if (!travel && s.travel) {
+    drag = null;
+    aimX = yaw;
+    aimY = pitch;
+  }
   if (place !== s.place) {
     pitch = yaw = aimX = aimY = kick = 0;
     tracker.reset();
@@ -305,19 +303,16 @@ function draw(dt) {
   projected.project(camera);
   const screenX = projected.x;
   const health = $("health");
+  const active = !s.travel && actor.visible && !s.fall;
   health.hidden =
-    !s.nun.zombie ||
-    !actor.visible ||
-    s.fall > 0 ||
-    pos.y < -0.1 ||
-    Math.abs(screenX) > 1;
+    !active || !s.nun.zombie || pos.y < -0.1 || Math.abs(screenX) > 1;
   if (!health.hidden) {
     health.style.left = "clamp(36px, " + (screenX + 1) * 50 + "%, 100% - 36px)";
     health.style.top = "max(88px, " + (1 - projected.y) * 50 + "%)";
     const label = s.nun.remaining + " / " + s.nun.maxHits;
     if (health.textContent !== label) health.textContent = label;
   }
-  $("direction").hidden = !actor.visible || s.fall > 0 || Math.abs(screenX) < 1;
+  $("direction").hidden = !active || Math.abs(screenX) < 1;
   $("direction").classList.toggle("left", screenX < 0);
   contact = target();
   $("reticle").classList.toggle("lock", !!contact);

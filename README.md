@@ -10,22 +10,21 @@ The interface uses the first English or Italian entry in the browser’s languag
 
 ## The route
 
-Each time the score crosses another 800 points, you take a short, accelerated walk to the next location. Follow the cemetery path to the church, climb the steps, turn down the side aisle to the garden, walk around the fountain and pass through town back to the cemetery. A kill that overshoots the threshold counts in full.
+Each location gives you 30 seconds of active play. The first clock starts when you aim or fire. At 30 seconds, new nuns stop appearing and the walk to the next location starts, regardless of your score. The last nun ducks out of view or finishes falling. You cannot fire, aim or lose a heart during the walk.
 
-| Score on the first circuit | Location | Time of day |
+| Stop | Location | Time of day |
 | --- | --- | --- |
-| 0 | Cemetery | Midnight |
-| 800 | Church front | Dawn |
-| 1,600 | Inside the church | Morning |
-| 2,400 | Garden | Afternoon |
-| 3,200 | Town | Dusk |
-| 4,000 | Cemetery | Midnight |
+| 1 | Cemetery | Midnight |
+| 2 | Church front | Dawn |
+| 3 | Inside the church | Morning |
+| 4 | Garden | Afternoon |
+| 5 | Town | Dusk |
 
-The circuit repeats every 4,000 points. Score, hearts, ammo and difficulty carry over. Reloads can finish in transit. Firing and aiming are suspended until the view settles, and the next character's scoring clock starts on arrival. Pause and portrait mode freeze the trip. Restart returns to the cemetery at zero points and resets difficulty.
+Each walk takes 4.4 seconds. The next 30 seconds start on arrival. The route repeats after the town. Score, hearts, ammo and difficulty carry over. Reloads can finish during a walk. Pausing, switching apps or turning the device to portrait stops both clocks. Restart returns to the cemetery at zero points and resets difficulty.
 
 ## Zombie difficulty
 
-Zombies start at 10% of appearances. The first zombie appears at a random position among the first ten nuns. In the opening cemetery, later zombies arrive 6–14 appearances apart. Each walk adds five percentage points. The rate reaches 35% on the first return to the cemetery and 50% at 6,400 points. The game shortens the remaining wait when the rate increases. Random rounding preserves each target average.
+Zombies start at 10% of appearances. The first zombie appears at a random position among the first ten nuns. In the opening cemetery, later zombies arrive 6–14 appearances apart. Each walk adds five percentage points. The rate reaches 35% on the first return to the cemetery and 50% after the eighth walk. The game shortens the remaining wait when the rate increases. Random rounding preserves each target average.
 
 Zombies start at 2–10 hit points. Each of the first eight walks adds one hit point to the range and widens the zigzag. On the first return to the cemetery they have 7–15 hit points. The maximum range is 10–18. Each scene shortens the run time for the same base roll. The first reduction is 4%. Later reductions gradually decrease as the time approaches 72% of the original. The base roll includes a reload allowance for targets above six hits. The visible model, its shadow and the hit test use the same position.
 
@@ -33,7 +32,7 @@ Zombies start at 2–10 hit points. Each of the first eight walks adds one hit p
 
 After a game, enter a public name of up to 18 characters and tap **Save**. You can play again without submitting. Open **High scores** from the pause menu to check the board. The board shows five scores per page. Each row includes the local date of submission beside the score. It opens at your rank when you qualify. The browser remembers the last submitted name in session storage for the current tab, including page reloads. If storage is unavailable, the name lasts until the page closes or reloads.
 
-The public board keeps the highest 50 runs. Earlier runs win ties. The server deletes each entry after 30 days, or sooner if displaced. It schedules the next expiry and checks the cutoff on each request. A random run identifier makes retries safe. The server validates names and score ranges. This is an anonymous arcade board. The game calculates the score on the device and the server does not independently replay the run.
+The public board keeps up to 50 names, ranked by score. A new submission replaces the previous score for that name, even if the new score is lower. Capitalization and extra spaces do not change the name. Two players who use the same name share one entry. Earlier runs win ties. The server deletes each entry after 30 days, or sooner if displaced. It schedules the next expiry and checks the cutoff on each request. A random run identifier makes retries safe. The server validates names and score ranges. This is an anonymous arcade board. The game calculates the score on the device and the server does not independently replay the run.
 
 ## Scoring
 
@@ -93,7 +92,7 @@ Install the Playwright browsers with `npx playwright install chromium firefox we
 
 Unit tests cover the first zombie and all nine opening gap lengths and every later target rate, all nine zombie hit counts, reloads, score decay, headshot damage, respawns, survival, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks portrait suspension, landscape resumption, firing, a headshot on a moving zombie, losing all three hearts, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips gameplay scenarios when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
 
-Score tests cover ranking, retries, capacity, retention, validation, and the HTTP interface. Browser tests submit scores only to the local test server. Route tests play through two full circuits, including threshold crossings, mid-trip pauses, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
+Score tests cover name replacement, ranking, retries, capacity, retention, validation, and the HTTP interface. Browser tests submit scores only to the local test server. Route tests check two complete circuits, the 30-second cutoff, pauses during a walk, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
 
 ## Commit privacy
 

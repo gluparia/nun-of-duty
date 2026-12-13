@@ -7,7 +7,7 @@ export const route = [
   { id: "garden", title: "Garden", time: "Afternoon" },
   { id: "town", title: "Town", time: "Dusk" },
 ];
-export const stagePoints = 800;
+export const sceneSeconds = 30;
 export const travelSeconds = 4.4;
 export const reloadSeconds = 0.95;
 // Hiding place, exposed position, depth.
@@ -23,6 +23,7 @@ const spots = [
 ];
 const exposure = 4;
 const reach = 0.87;
+const epsilon = 1e-9;
 
 // Random spacing around the desired mean prevents long droughts. Round
 // fractional means stochastically so a 45% target stays distinct from 50%.
@@ -83,7 +84,7 @@ function headshotDamage(roll) {
 }
 
 export function hit(s, headshot = false, random = Math.random) {
-  if (!s.hearts || s.paused || s.fall || !pose(s).visible) return 0;
+  if (!s.hearts || s.paused || s.travel || s.fall || !pose(s).visible) return 0;
   const damage = headshot ? headshotDamage(random()) : 1;
   s.nun.remaining = Math.max(0, s.nun.remaining - damage);
   if (s.nun.remaining > 0) {
@@ -93,8 +94,6 @@ export function hit(s, headshot = false, random = Math.random) {
   const points = killPoints(s.age, headshot);
   s.score += points;
   s.fall = 0.001;
-  const destination = Math.floor(s.score / stagePoints) % route.length;
-  if (destination !== s.place) s.travel = { destination, elapsed: 0 };
   return points;
 }
 
@@ -102,7 +101,9 @@ export function round(random = Math.random) {
   return {
     hearts: 3,
     score: 0,
+    stage: 0,
     place: 0,
+    sceneElapsed: 0,
     travel: null,
     ammo: 6,
     reload: 0,
@@ -121,7 +122,7 @@ export function round(random = Math.random) {
 function next(s, random) {
   s.spot =
     (s.spot + 1 + Math.floor(random() * (spots.length - 1))) % spots.length;
-  s.nun = appearance(random, s.nun, Math.floor(s.score / stagePoints));
+  s.nun = appearance(random, s.nun, s.stage);
   s.flinch = s.age = s.fall = s.recovery = 0;
 }
 
@@ -132,19 +133,41 @@ export function step(s, dt, random = Math.random) {
     if (!s.reload) s.ammo = 6;
   }
   s.flinch = Math.max(0, s.flinch - dt);
+  // Carry the unused part of a frame across both boundaries. The tolerance
+  // avoids an extra frame after sums such as 1800 × 1/60.
+  while (dt > epsilon) {
+    if (!s.travel) {
+      const left = sceneSeconds - s.sceneElapsed;
+      const leaving = dt + epsilon >= left;
+      s.sceneElapsed = leaving ? sceneSeconds : s.sceneElapsed + dt;
+      advanceNun(s, leaving ? left : dt, random, leaving);
+      if (!leaving || !s.hearts) return;
+      s.travel = { destination: (s.place + 1) % route.length, elapsed: 0 };
+      dt = Math.max(0, dt - left);
+    }
+    const remaining = travelSeconds - s.travel.elapsed;
+    if (s.fall) s.fall += dt;
+    if (dt + epsilon < remaining) {
+      s.travel.elapsed += dt;
+      return;
+    }
+    dt -= remaining;
+    s.place = s.travel.destination;
+    s.stage++;
+    s.travel = null;
+    s.sceneElapsed = 0;
+    next(s, random);
+  }
+}
+
+function advanceNun(s, dt, random, leaving) {
   if (s.fall) {
     s.fall += dt;
-    if (s.travel) {
-      s.travel.elapsed += dt;
-      if (s.travel.elapsed >= travelSeconds) {
-        s.place = s.travel.destination;
-        s.travel = null;
-        next(s, random);
-      }
-    } else if (s.fall > 1.12) next(s, random);
+    if (!leaving && s.fall > 1.12) next(s, random);
     return;
   }
   if (s.recovery) {
+    if (leaving) return;
     s.recovery -= dt;
     if (s.recovery <= 0) next(s, random);
     return;
@@ -152,12 +175,13 @@ export function step(s, dt, random = Math.random) {
   s.age += dt;
   const exposed = s.age - s.nun.entry;
   if (s.nun.zombie) {
-    if (exposed >= s.nun.charge) {
+    // At the exact cutoff the walk takes priority over a contact.
+    if (leaving ? exposed > s.nun.charge + epsilon : exposed >= s.nun.charge) {
       s.hearts--;
       s.recovery = 0.85;
       if (!s.hearts) s.running = false;
     }
-  } else if (exposed >= exposure + 0.88) {
+  } else if (!leaving && exposed >= exposure + 0.88) {
     next(s, random);
   }
 }
@@ -171,10 +195,12 @@ export function pose(s) {
   const [start, end, z] = spots[s.spot];
   const { entry, zombie, charge } = s.nun;
   const exposed = s.age - entry;
+  // As the walk starts, let the last nun duck out of view or finish falling.
+  const exit = s.travel && !s.fall ? s.travel.elapsed / 0.48 : 0;
   const u = Math.max(
     0,
     Math.min(
-      1,
+      1 - exit,
       entry ? s.age / entry : 1,
       zombie ? 1 : (exposure - exposed) / 0.78,
     ),

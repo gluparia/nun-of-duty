@@ -7,7 +7,7 @@ import {
   hit,
   killPoints,
   route,
-  stagePoints,
+  sceneSeconds,
   zombieGap,
   reloadSeconds,
   travelSeconds,
@@ -121,21 +121,18 @@ test("the opening cemetery starts at 10% and averages one zombie in ten", () => 
   const state = { ...round(() => 0.999), running: true };
   for (let i = 0; i < 9; i++) {
     assert.equal(state.nun.zombie, false);
+    state.sceneElapsed = 0; // Sample only the opening difficulty.
     step(state, 6, () => 0.999);
   }
   assert.equal(state.nun.zombie, true);
   let total = 0;
   for (let gap = 6; gap <= 14; gap++) {
-    state.score = 0; // Keep all nine samples in the opening stage.
     step(state, 1);
     for (let i = 0; i < 5; i++) hit(state, true);
-    step(
-      state,
-      state.travel ? travelSeconds : 1.2,
-      rolls(0, 0.4, (gap - 6 + 0.5) / 9),
-    );
+    step(state, 1.2, rolls(0, 0.4, (gap - 6 + 0.5) / 9));
     for (let i = 1; i < gap; i++) {
       assert.equal(state.nun.zombie, false);
+      state.sceneElapsed = 0;
       step(state, 6, () => 0.5);
     }
     assert.equal(state.nun.zombie, true);
@@ -155,8 +152,9 @@ function onArrival(stage, roll) {
   const s = round(rolls(0, 0.1));
   s.running = true;
   s.place = (stage - 1) % route.length;
-  s.score = stage * stagePoints - 100;
-  hit(s);
+  s.stage = stage - 1;
+  s.sceneElapsed = sceneSeconds - 1;
+  step(s, 1);
   assert.equal(s.travel.destination, stage % route.length);
   step(s, travelSeconds, rolls(0.5, 0.3, roll));
   assert.ok(s.nun.zombie);
@@ -164,7 +162,6 @@ function onArrival(stage, roll) {
 }
 
 test("zombie health and frequency rise across the cemetery loop, with limits and a fresh restart", () => {
-  assert.equal(stagePoints, 800);
   for (let stage = 1; stage <= 10; stage++) {
     const extra = Math.min(8, stage);
     const weak = onArrival(stage, 0);
@@ -186,9 +183,13 @@ test("zombie health and frequency rise across the cemetery loop, with limits and
 });
 
 test("a scene change shortens an existing long wait for a zombie", () => {
-  const s = { ...round(() => 0.5), score: stagePoints - 100, running: true };
+  const s = {
+    ...round(() => 0.5),
+    sceneElapsed: sceneSeconds - 1,
+    running: true,
+  };
   s.nun.untilZombie = 13;
-  hit(s);
+  step(s, 1);
   step(s, travelSeconds, () => 0.5);
   assert.equal(s.nun.untilZombie, 8);
 });
@@ -295,7 +296,8 @@ test("only a finishing headshot doubles points and body hits do one damage", () 
   assert.equal(hit(state), 50);
   assert.equal(state.score, 50);
   step(state, 1.2, () => 0);
-  for (let i = 0; i < 5; i++) step(state, 6, () => 0.2);
+  state.nun.untilZombie = 1;
+  step(state, 6, () => 0.2);
   step(state, 1);
   hit(state, true, rolls(0.25));
   assert.equal(hit(state, true, rolls(0.96)), 134);
@@ -332,7 +334,8 @@ test("contact costs exactly one heart, then the third contact ends the game", ()
     assert.equal(state.hearts, hearts);
     if (hearts) {
       step(state, 0.6, () => 0);
-      for (let i = 0; i < 5; i++) step(state, 6, () => 0);
+      state.nun.untilZombie = 1;
+      step(state, 6, () => 0);
     }
   }
   assert.equal(state.running, false);

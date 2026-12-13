@@ -224,7 +224,6 @@ export function pose(s) {
   const lateral = Math.max(0, (u - 0.26) / 0.74);
   const mix = smooth(lateral);
   const rise = Math.min(1, u * 1.4);
-  const fall = Math.min(1, s.fall * 1.8);
   // Zombies clear the outer graves, then accelerate down the open path.
   const lane = zombie ? Math.max(-1.32, Math.min(1.32, end)) : end;
   const progress = zombie ? Math.max(0, Math.min(1, exposed / charge)) : 0;
@@ -236,19 +235,19 @@ export function pose(s) {
     0.65 * smooth((progress - 0.15) / 0.24) * smooth((1 - progress) / 0.3);
   const phase = (exposed - 0.24 * charge) * 3.2;
   const swing = -Math.sign(lane) * s.nun.weave * blend;
-  const run = Math.min(1, progress * 10) * (1 - fall);
+  const run = Math.min(1, progress * 10);
   const gait = Math.sin(exposed * 12);
   const bounce = 0.035 * Math.abs(gait) * run;
   return {
     x: straight * (1 - blend) + swing * Math.sin(phase),
     turn: swing * Math.cos(phase),
     z: z + (-reach - z) * travel,
-    y: -((1 - rise) ** 2) * 2.5 + bounce - fall * 0.45,
-    stride: 4 * lateral * (1 - lateral) * (1 - fall),
+    y: -((1 - rise) ** 2) * 2.5 + bounce,
+    stride: 4 * lateral * (1 - lateral),
     run,
     gait,
-    angle: -fall * fall * 1.65,
-    fatalHeadshot: s.fatalHeadshot,
-    visible: (!s.travel || !!s.fall) && !s.recovery && s.fall < 0.61 && u > 0,
+    // Only the live target participates in aiming. Its previous pose now
+    // belongs to an independent body, even if the same look spawns next.
+    visible: !s.travel && !s.recovery && !s.fall && u > 0,
   };
 }

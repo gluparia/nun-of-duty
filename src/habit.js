@@ -7,7 +7,7 @@ const sides = 40;
 
 // A hierarchy in bind space. The head and shoulders turn with the chest,
 // while the two sides of the skirt swing independently from the hips.
-function skeleton(height) {
+export function skeleton(height) {
   const bones = [];
   function joint(name, parent, x, y, z = 0) {
     const bone = new T.Bone();
@@ -25,7 +25,21 @@ function skeleton(height) {
   const skirtLeft = joint("left skirt", hips, -0.09, 0);
   const skirtRight = joint("right skirt", hips, 0.09, 0);
   const veil = joint("veil", neck, 0, 0.057, -0.123);
-  return { bones, hips, spine, neck, left, right, skirtLeft, skirtRight, veil };
+  const kneeLeft = joint("left knee", skirtLeft, 0, -0.23);
+  const kneeRight = joint("right knee", skirtRight, 0, -0.23);
+  return {
+    bones,
+    hips,
+    spine,
+    neck,
+    left,
+    right,
+    skirtLeft,
+    skirtRight,
+    veil,
+    kneeLeft,
+    kneeRight,
+  };
 }
 
 // Trace the outer silhouette in the costume atlas. The breadth at each
@@ -42,45 +56,6 @@ function measure(sheet, frame, y) {
   return [(a + b) / 2, (b - a) / 2];
 }
 
-// A short torn edge stays attached to the collar below the collapsed head.
-// Vary the outline and shade the recessed center below the raised rim.
-function collarWound(zombie) {
-  const geo = new T.SphereGeometry(1, 26, 12);
-  const vertices = geo.attributes.position;
-  const colors = [];
-  const tint = new T.Color(zombie ? "#459a15" : "#9e0413");
-  for (let i = 0; i < vertices.count; i++) {
-    const x = vertices.getX(i),
-      y = vertices.getY(i),
-      z = vertices.getZ(i);
-    const a = Math.atan2(z, x);
-    const ridge =
-      Math.sin(5 * a) + 0.67 * Math.cos(9 * a) + 0.39 * Math.sin(13 * a);
-    const rim = smooth(y, 0, 0.54) * (1 - smooth(y, 0.64, 1));
-    const radius = 0.108 + 0.009 * ridge;
-    vertices.setXYZ(
-      i,
-      radius * x,
-      y * (y < 0 ? 0.115 : 0.058) + rim * (0.055 + 0.029 * ridge + 0.024 * x),
-      radius * z + 0.01,
-    );
-    const light = 0.32 + rim * (0.89 + 0.23 * ridge);
-    colors.push(tint.r * light, tint.g * light, tint.b * light);
-  }
-  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  geo.computeVertexNormals();
-  const wound = new T.Mesh(
-    geo,
-    new T.MeshPhongMaterial({
-      vertexColors: true,
-      specular: 0x603536,
-      shininess: 19,
-    }),
-  );
-  wound.visible = false;
-  return wound;
-}
-
 // Build one indexed skinned mesh with a continuous outer habit, a trailing
 // veil and shoes. Coordinates on the front preserve the original artwork.
 export function habit(sheet, frame, eyes, look) {
@@ -89,9 +64,7 @@ export function habit(sheet, frame, eyes, look) {
   const height = (sheet.height - top) * scale;
   const mid = (left + right) / 2;
   const rig = skeleton(height);
-  rig.wound = collarWound(!!eyes);
-  rig.wound.position.copy(rig.neck.position);
-  rig.spine.add(rig.wound);
+  const supports = [];
   const positions = [],
     uv = [],
     skin = [],
@@ -109,6 +82,9 @@ export function habit(sheet, frame, eyes, look) {
       for (let j = 0; j < sides; j++) {
         const angle = (j * 2 * Math.PI) / sides;
         const { x, y, z, paint = 0, joints, blend } = vertex(i / rows, angle);
+        // Sparse rings for ground contact, including the veil, hem and shoes.
+        if ((i % 5 === 0 || i === rows) && j % 4 === 0)
+          supports.push(positions.length / 3);
         positions.push(x, y, z);
         uv.push((mid + x / scale) / sheet.width, y / 1.98);
         print.push(paint);
@@ -141,7 +117,7 @@ export function habit(sheet, frame, eyes, look) {
     profile.push(span ?? (i === 0 ? [mid, 1] : profile[i - 1]));
   }
 
-  rig.wound.position.x = (profile[14][0] - mid) * scale;
+  const collarX = (profile[Math.round(0.17 * rows)][0] - mid) * scale;
 
   // Ease isolated jumps in the outline at cuffs and shoulders.
   for (let j = 1; j < rows; j++)
@@ -191,17 +167,25 @@ export function habit(sheet, frame, eyes, look) {
     const torso = (1 - head - arm) * (1 - waist);
     const sleeve = x < 0 ? 3 : 4;
     const split = smooth(x, -0.094, 0.094);
-    const skirt = smooth(t, 0.53, 0.93);
+    const skirt = smooth(t, 0.53, 0.71);
+    const knee = smooth(t, 0.71, 0.835);
     return {
       x,
       y,
       z,
       paint: smooth(cos, 0, 0.33),
-      joints: t < 0.53 ? [0, 1, 2, sleeve] : [0, 5, 6, 0],
+      joints: t < 0.53 ? [0, 1, 2, sleeve] : knee ? [5, 6, 8, 9] : [0, 5, 6, 0],
       blend:
         t < 0.53
           ? [1 - head - arm - torso, torso, head, arm]
-          : [1 - skirt, skirt * (1 - split), skirt * split, 0],
+          : knee
+            ? [
+                (1 - knee) * (1 - split),
+                (1 - knee) * split,
+                knee * (1 - split),
+                knee * split,
+              ]
+            : [1 - skirt, skirt * (1 - split), skirt * split, 0],
     };
   });
 
@@ -238,7 +222,7 @@ export function habit(sheet, frame, eyes, look) {
         x: side * 0.102 + Math.sin(a) * 0.068 * radius,
         y: 0.058 + 0.056 * Math.cos(t * Math.PI),
         z: 0.066 + Math.cos(a) * radius * 0.142,
-        joints: [side < 0 ? 5 : 6, 0, 0, 0],
+        joints: [side < 0 ? 8 : 9, 0, 0, 0],
         blend: [1, 0, 0, 0],
       };
     });
@@ -319,7 +303,16 @@ export function habit(sheet, frame, eyes, look) {
       T.MathUtils.lerp(row(y), row(Math.min(height - 1, y + 1)), v - y) / 255;
     return T.MathUtils.lerp(1, alpha, ink);
   }
-  return { mesh, rig, sockets, top: height, isHead, opacity };
+  return {
+    mesh,
+    rig,
+    sockets,
+    collarX,
+    supports,
+    top: height,
+    isHead,
+    opacity,
+  };
 }
 
 export function animateHabit({ rig, mesh }, time, pose, flinch, zombie) {
@@ -333,11 +326,6 @@ export function animateHabit({ rig, mesh }, time, pose, flinch, zombie) {
     0.016 * breath + twitch + swing * 0.035,
   );
   rig.spine.scale.y = 1 + 0.01 * breath;
-  // Collapse the weighted head and veil into the collar as the body falls.
-  // Hide attached eye glows and restore both when the costume is reused.
-  rig.neck.scale.setScalar(pose.fatalHeadshot ? 0.001 : 1);
-  rig.neck.visible = !pose.fatalHeadshot;
-  rig.wound.visible = !!pose.fatalHeadshot;
   rig.neck.rotation.set(
     0.05 * Math.sin(time * 2.3) - flinch * 1.25 - run * 0.15,
     0.17 * Math.sin(time * 1.58 + 1.2),

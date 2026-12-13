@@ -59,3 +59,40 @@ test("rapid hits reuse a bounded pool and clearing removes the old spray", () =>
   blood.update(0.1);
   assert.equal(drops.count, 0);
 });
+
+test("a fatal burst spreads farther and the last small pulses start at the resting body", () => {
+  const point = new Vector3(0, 1.68, -6);
+  function envelope(fatal) {
+    const fx = createBlood(null);
+    fx.spray(point, false, fatal);
+    fx.update(0.12);
+    const drops = fx.group.children[0],
+      m = new Matrix4(),
+      p = new Vector3();
+    let radius = 0;
+    for (let i = 0; i < drops.count; i++) {
+      drops.getMatrixAt(i, m);
+      radius = Math.max(radius, p.setFromMatrixPosition(m).distanceTo(point));
+    }
+    return [drops.count, radius];
+  }
+  const [count, radius] = envelope(true);
+  const [, ordinary] = envelope(false);
+  assert.ok(count > 500);
+  assert.ok(radius > ordinary * 1.8);
+  const fx = createBlood(null);
+  point.set(1, 0.25, -4);
+  fx.sprinkle(point, true, 1, 0);
+  fx.update(0.08);
+  const drops = fx.group.children[0],
+    m = new Matrix4(),
+    c = new Color();
+  assert.ok(drops.count > 0 && drops.count < 12);
+  drops.getMatrixAt(0, m);
+  drops.getColorAt(0, c);
+  assert.ok(c.g > c.r);
+  const p = new Vector3().setFromMatrixPosition(m);
+  assert.ok(p.y > 0.25 && p.distanceTo(point) < 0.3);
+  fx.update(0.6);
+  assert.equal(fx.group.visible, false);
+});

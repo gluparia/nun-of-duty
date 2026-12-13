@@ -14,6 +14,7 @@ import * as T from "three";
 import { journey, releaseTree } from "./journey";
 import { shadow } from "./yard";
 import { createBlood } from "./blood.js";
+import { createFalls } from "./fall.js";
 import { round, step, pose, hit, reloadSeconds } from "./round";
 import { soft, rand } from "./model";
 const $ = (id) => document.getElementById(id);
@@ -45,7 +46,8 @@ camera.position.set(0, 1.65, 0);
 camera.rotation.order = "YXZ";
 const shade = shadow(players);
 const blood = createBlood(soft);
-players.add(blood.group);
+const falls = createFalls(shadow, blood);
+players.add(blood.group, falls.group);
 const { actor } = cast;
 cast.select(s.nun);
 players.add(actor, ...cast.lights);
@@ -151,7 +153,10 @@ function shoot() {
     play(contact.headshot ? "critical" : "impact", 0.075);
     if (points || contact.headshot)
       reward(points, contact.headshot, before - s.nun.remaining);
-    if (points) contact = null;
+    if (points) {
+      falls.start(cast.current, actor, contact, s.nun.zombie, s.fatalHeadshot);
+      contact = null;
+    }
   }
   if (!s.ammo) reload();
   hud();
@@ -193,6 +198,7 @@ menu.oncancel = (e) => {
 $("pause").onclick = pause;
 $("resume").onclick = resume;
 $("restart").onclick = () => {
+  falls.clear();
   blood.clear();
   places.restart();
   s = round();
@@ -285,6 +291,7 @@ function draw(dt) {
     aimY = pitch;
   }
   if (place !== s.place) {
+    falls.clear();
     blood.clear();
     pitch = yaw = aimX = aimY = kick = 0;
     tracker.reset();
@@ -295,6 +302,7 @@ function draw(dt) {
     if (loading && !s.reload) play("latch");
     hud();
   } else if (loading) updateMagazine(s);
+  falls.update(dt);
   blood.update(dt);
   const pos = pose(s);
   cast.update(pos, clock, s.flinch, s.nun.zombie);

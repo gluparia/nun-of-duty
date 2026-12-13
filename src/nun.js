@@ -66,6 +66,8 @@ export async function loadCast() {
       if (active.opacity(contact) >= alphaCutoff)
         return {
           point: contact.point,
+          face: contact.face,
+          weights: contact.barycoord,
           distance: contact.distance,
           headshot: active.isHead(contact),
         };
@@ -77,7 +79,7 @@ export async function loadCast() {
     actor.position.set(pos.x, pos.y, pos.z);
     const sway = Math.sin(clock * (zombie ? 3.3 : 1.7));
     actor.rotation.set(
-      pos.angle - flinch * 0.39,
+      -flinch * 0.39,
       Math.atan2(-pos.x, -pos.z) -
         Math.sign(pos.x) * pos.stride * 0.43 +
         pos.turn * 0.2,
@@ -97,6 +99,9 @@ export async function loadCast() {
     select,
     update,
     intersect,
+    get current() {
+      return active;
+    },
     get top() {
       return active.top;
     },

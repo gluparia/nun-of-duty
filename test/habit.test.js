@@ -55,39 +55,6 @@ test("a costume builds a full-depth character with normalized joint weights", ()
     assert.ok(model.opacity(contact) < 0.54);
     sheet.mask.fill(255);
   }
-  rig.wound.geometry.dispose();
-  rig.wound.material.dispose();
-  mesh.geometry.dispose();
-  mesh.skeleton.dispose();
-  mesh.material.dispose();
-});
-
-test("a fatal headshot removes the head and eye glow only for this appearance", () => {
-  const model = habit(
-    {
-      width: 120,
-      height: 300,
-      mask: new Uint8Array(36000).fill(255),
-      map: null,
-    },
-    ["sample", 0, 120, 0],
-    [53, 30, 67, 30],
-    "Baker",
-  );
-  const { rig, mesh } = model;
-  function crown(fatalHeadshot) {
-    animateHabit(model, 1, { stride: 0, fatalHeadshot }, 0, true);
-    mesh.updateMatrixWorld(true);
-    assert.equal(rig.neck.visible, !fatalHeadshot);
-    assert.equal(rig.wound.visible, fatalHeadshot);
-    assert.equal(rig.wound.parent, rig.spine);
-    return mesh.getVertexPosition(0, new Vector3());
-  }
-  const intact = crown(false);
-  assert.ok(crown(true).y < intact.y - 0.28);
-  assert.deepEqual(crown(false), intact);
-  rig.wound.geometry.dispose();
-  rig.wound.material.dispose();
   mesh.geometry.dispose();
   mesh.skeleton.dispose();
   mesh.material.dispose();

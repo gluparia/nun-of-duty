@@ -1,6 +1,6 @@
 import * as T from "three";
 
-const capacity = 720;
+const capacity = 1024;
 const up = new T.Vector3(0, 1, 0);
 const red = new T.Color("#c10417");
 const green = new T.Color("#55d525");
@@ -55,15 +55,48 @@ export function createBlood(soft) {
   let seed = 27183;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
+  function droplet() {
+    const drop = pool[cursor];
+    cursor = (cursor + 1) % capacity;
+    return drop;
+  }
+
+  // Intermittent, short arcs from the actual resting wound. Retain the age
+  // of each pulse when more than one is emitted in the same rendered frame.
+  function sprinkle(point, zombie, strength, age) {
+    const color = zombie ? green : red;
+    const a = random() * Math.PI * 2;
+    const count = 4 + Math.floor(6 * strength);
+    for (let i = 0; i < count; i++) {
+      const drop = droplet();
+      drop.cloud = false;
+      drop.origin.copy(point);
+      drop.origin.y = Math.max(0.1, point.y);
+      const arc = a + 1.2 * (random() - 0.5);
+      const speed = (0.57 + random() * 1.14) * (0.52 + 0.48 * strength);
+      drop.velocity.set(
+        Math.cos(arc) * speed,
+        1.1 + random() * 2.14 * (0.45 + strength * 0.55),
+        Math.sin(arc) * speed,
+      );
+      drop.radius = 0.008 + random() * 0.008;
+      drop.color.copy(color).multiplyScalar(0.68 + 0.84 * random());
+      drop.drag = 1.4;
+      drop.age = age;
+      drop.life = 0.31 + random() * 0.28;
+    }
+    group.visible = true;
+  }
+
   function spray(point, zombie, burst) {
     const color = zombie ? green : red;
     // Keep a point-blank hit from covering the entire view.
     const scale = T.MathUtils.clamp(-point.z / 3.5, 0.32, 1);
-    mist.material.size = 0.91 * scale;
+    mist.material.size = (burst ? 1.18 : 0.91) * scale;
     const direction = random() < 0.5 ? -1 : 1;
     const tilt = 0.15 + random() * 0.7;
-    const jets = burst ? 22 : 9;
-    const count = burst ? 19 : 13;
+    const jets = burst ? 34 : 9;
+    const count = burst ? 22 : 13;
     for (let i = 0; i < jets; i++) {
       // A dense oblique plume, a shorter counter-spray, and a few outliers.
       const main = i < jets * 0.54;
@@ -73,11 +106,10 @@ export function createBlood(soft) {
           ? random() * 2 * Math.PI
           : heading + (random() + random() - 1) * 1.34;
       const speed =
-        (burst ? 8.5 : 4.8) * (main ? 1 : 0.73) * (0.52 + random() * 0.8);
+        (burst ? 13.6 : 4.8) * (main ? 1 : 0.73) * (0.52 + random() * 0.8);
       const depth = (random() - 0.29) * speed * 0.69;
       for (let j = 0; j < count; j++) {
-        const drop = pool[cursor];
-        cursor = (cursor + 1) % capacity;
+        const drop = droplet();
         const cloud = j % 5 === 0;
         const a = angle + (random() - 0.5) * (j < 5 ? 0.14 : 1.1);
         const v = speed * (0.17 + random()) * (cloud ? 0.77 : 1);
@@ -86,7 +118,7 @@ export function createBlood(soft) {
         drop.velocity
           .set(
             direction * Math.cos(a) * v,
-            Math.sin(a) * v + (burst ? 0.85 : 0.58),
+            Math.sin(a) * v + (burst ? 1.36 : 0.58),
             depth + random() * 0.82,
           )
           .multiplyScalar(scale);
@@ -98,7 +130,7 @@ export function createBlood(soft) {
         drop.age = 0;
         drop.life = cloud
           ? 0.22 + random() * 0.17
-          : (burst ? 0.36 : 0.24) + size * 0.19 + random() * 0.23;
+          : (burst ? 0.44 : 0.24) + size * 0.19 + random() * 0.23;
       }
     }
     group.visible = true;
@@ -163,5 +195,5 @@ export function createBlood(soft) {
     for (const drop of pool) drop.life = 0;
   }
   clear();
-  return { group, spray, update, clear };
+  return { group, spray, sprinkle, update, clear };
 }

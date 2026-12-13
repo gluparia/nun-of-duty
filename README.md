@@ -40,7 +40,9 @@ The public board keeps up to 50 names, ranked by score. A new submission replace
 
 Each kill earns up to 100 points. The value drops quickly at first, then more slowly. A kill after one second earns 67 points, after two seconds 50, and after four seconds 33. The game rounds `100 / (1 + seconds / 2)` to the nearest integer. Each appearance starts its own count, including the move out of cover. The first character waits for your first input. Pausing freezes the action and the score calculation.
 
-A hit sprays red blood from an ordinary nun or green blood from a zombie. A fatal headshot produces a denser spray and leaves a small, torn remnant on the neck. The remnant moves with the body and matches the blood color. A zombie that survives a headshot keeps its head.
+A hit sprays red blood from an ordinary nun or green blood from a zombie. A fatal headshot produces a wider burst and leaves a textured neck wound with exposed bone. A zombie that survives a headshot keeps its head.
+
+The knees bend, then the body falls to one side or onto its back. After the body settles, small drops of blood spray from the wound for one second. The next nun can appear while the body is still on the ground. A fallen nun cannot take a hit or earn more points.
 
 The crosshair turns red over the body and gold over the head. Body hits deal one damage. Each headshot independently rolls 2 damage (60%), 3 damage (30%) or 4 damage (10%). A finishing headshot always doubles the rounded kill score, whatever the damage roll. Earlier headshots show their damage and earn no points.
 
@@ -70,6 +72,8 @@ Use Node 24 LTS and npm 11. From this checkout, run `npm ci` then `npm run dev`.
 ## Design
 
 The TypeScript renderer, animation loop and lifecycle modules manage pixel density, elapsed time, visibility, WebGL recovery and teardown. The JavaScript game modules build the scene and map motion and pointer events to the camera. The round simulation is independent of the renderer. The HUD and pause menu use HTML so that touch controls size independently of the drawing buffer.
+
+Two reusable skeletons animate fallen bodies separately from the live target. They share the costume geometry and textures to limit memory use. Each fall lasts 0.9 seconds, followed by one second at rest and a 0.23-second fade. Two slots cover the overlap with the existing 1.12-second spawn delay. The animation follows the simulation clock and clears on restart or arrival at a new location.
 
 Motion aiming uses the direction of the rear camera derived from device orientation. Heading and elevation are relative to the initial pose. Returning to landscape recalibrates the tracker at the current view. When starting nearly flat, the screen's top edge supplies a stable direction instead. If the browser supplies only gravity, lean sideways to aim horizontally. Gravity alone cannot measure turning left or right. Once a valid orientation arrives, gravity readings no longer affect aim.
 

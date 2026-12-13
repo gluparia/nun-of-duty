@@ -40,13 +40,13 @@ test("the game waits for input, pauses and runs indefinitely without damage", ()
   assert.equal("time" in state, false);
 });
 
-test("a hit leads to a fall, a gap, and a new hiding spot", () => {
+test("a kill removes the target from play and preserves the spawn gap", () => {
   const state = { ...round(), running: true, fall: 0.001 };
-  step(state, 0.3);
-  assert.ok(pose(state).angle < 0);
-  step(state, 0.4);
+  step(state, 1.118);
+  assert.equal(state.spot, 0);
+  assert.equal(hit(state), 0);
   assert.equal(pose(state).visible, false);
-  step(state, 0.5);
+  step(state, 0.002);
   assert.notEqual(state.spot, 0);
   const hidden = pose(state);
   assert.equal(hidden.visible, false);

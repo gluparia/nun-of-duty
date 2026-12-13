@@ -2,7 +2,9 @@ import { WebGLRenderer, type PerspectiveCamera } from 'three'
 import { config } from './config.ts'
 
 export function resolution(width: number, height: number, dpr: number, quality: number) {
-  return Math.min(dpr, config.maxDpr, Math.sqrt(config.pixelBudget / (width * height))) * quality
+  const limit = Math.min(dpr, config.maxDpr, Math.sqrt(config.pixelBudget / (width * height)))
+  // Preserve facial details on standard-density screens at low frame rates.
+  return Math.min(limit, Math.max(0.875, limit * quality))
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, camera: PerspectiveCamera) {
@@ -17,7 +19,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: PerspectiveCam
     density = window.devicePixelRatio
     renderer.setDrawingBufferSize(width, height, resolution(width, height, density, quality))
     camera.aspect = width / height
-    camera.fov = Math.min(79,54 / Math.min(camera.aspect / 0.95, 1))
+    camera.fov = Math.min(91, 71 / Math.min(camera.aspect / 0.95, 1))
     camera.updateProjectionMatrix()
   }
   const observer = new ResizeObserver(resize)

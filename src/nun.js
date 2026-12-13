@@ -1,155 +1,102 @@
-import { group, ball, tube, faces, beam, cross, bake, glow } from "./model";
-const black = "#101121",
-  fold = "#232339",
-  white = "#faf5eb",
-  skin = "#d3b9ad",
-  gold = "!#e2ab4e";
-// Each row sets height, radii, front offset, pleat depth and front dip.
-function drape(g, c, rows) {
-  const p = [],
-    ix = [],
-    n = 64;
-  for (let [j, [y, w, d, z = 0, f = 0, dip = 0]] of rows.entries()) {
-    for (let i = 0; i < n; i++) {
-      const a = (i * 2 * Math.PI) / n,
-        b = Math.cos(a),
-        v = 1 + f * (Math.sin(12 * a) + 0.34 * Math.sin(17 * a));
-      p.push([w * Math.sin(a) * v, y - dip * b * b, d * b * v + z]);
-      if (j) {
-        const k = j * n + i,
-          l = j * n + ((i + 1) % n);
-        ix.push(k - n, l - n, k, k, l - n, l);
-      }
+import * as T from "three";
+import { roster } from "./roster.js";
+import { glow } from "./model.js";
+import { habit, animateHabit, alphaCutoff } from "./habit.js";
+
+const urls = import.meta.glob("./cast/*.webp", {
+  eager: true,
+  import: "default",
+});
+
+// Read opacity once, never on the input path. A hit must land on the same
+// silhouette that passes the material's alpha test.
+async function loadSheet(url) {
+  const map = await new T.TextureLoader().loadAsync(url);
+  map.colorSpace = T.SRGBColorSpace;
+  const { width, height } = map.image;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(map.image, 0, 0);
+  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const mask = new Uint8Array(width * height);
+  for (let i = 0; i < mask.length; i++)
+    mask[i] = pixels[4 * i + 3] >= alphaCutoff * 255;
+  canvas.width = canvas.height = 0;
+  return { map, width, height, mask };
+}
+
+export async function loadCast() {
+  const sheets = new Map();
+  await Promise.all(
+    Object.entries(urls).map(async ([path, url]) => {
+      sheets.set(path, await loadSheet(url));
+    }),
+  );
+  const actor = new T.Group();
+  const fill = new T.HemisphereLight("#d4e5ff", "#dfc1a2", 2.5);
+  const keyLight = new T.DirectionalLight("#ffdfbb", 1.72);
+  keyLight.position.set(-4, 6, 5);
+  const rim = new T.DirectionalLight("#87bdff", 3.8);
+  rim.position.set(4, 5, -4);
+  const candle = new T.PointLight("#ffac54", 2.5, 5);
+  candle.position.set(2.37, 0.62, -5.04);
+  const models = new Map();
+  let active;
+
+  function select({ look, zombie }) {
+    const key = look + (zombie ? ":zombie" : "");
+    if (active) active.mesh.visible = false;
+    if (!models.has(key)) {
+      const { normal, zombie: undead, eyes } = roster[look];
+      const frame = zombie ? undead : normal;
+      const sheet = sheets.get("./cast/" + frame[0] + ".webp");
+      const entry = habit(sheet, frame, zombie ? eyes : null, look);
+      for (const socket of entry.sockets)
+        glow(entry.rig.neck, ...socket, 0.146, "#ff1708", 1);
+      actor.add(entry.mesh);
+      models.set(key, entry);
     }
+    active = models.get(key);
+    active.mesh.visible = true;
   }
-  faces(g, c, p, ix);
-}
-function oval(g, c, y, z, w, h, r) {
-  const pt = (a) => [
-    w * Math.sin(a),
-    y + h * Math.cos(a),
-    z - 0.043 * Math.cos(a),
-  ];
-  for (let i = 0; i < 32; i++)
-    beam(g, c, pt((i * Math.PI) / 16), pt(((i + 1) * Math.PI) / 16), r, r);
-}
-export function nun() {
-  const g = group();
-  drape(g, fold, [
-    [0.02, 0.46, 0.34, 0, 0.124, -0.044],
-    [0.23, 0.413, 0.32, 0, 0.11],
-    [0.82, 0.31, 0.23, 0, 0.071],
-    [1.21, 0.242, 0.174, 0, 0.064],
-    [1.56, 0.33, 0.209, 0, 0.04],
-    [1.7, 0.16, 0.14],
-  ]);
-  drape(g, black, [
-    [0.093, 0.215, 0.08, 0.285, 0.1],
-    [0.87, 0.15, 0.061, 0.189, 0.04],
-    [1.34, 0.124, 0.05, 0.166],
-  ]);
-  tube(g, black, 0, 1.17, 0, 0.271, 0.266, 0.083, 24).scale.z = 0.196;
-  drape(g, black, [
-    [1.21, 0.517, 0.267, -0.149, 0.084],
-    [1.63, 0.43, 0.24, -0.095, 0.056],
-    [2.04, 0.327, 0.226, -0.025, 0.033],
-    [2.229, 0.268, 0.206],
-    [2.333, 0.149, 0.153],
-    [2.36, 0.018, 0.02],
-  ]);
-  drape(g, white, [
-    [1.59, 0.396, 0.258, 0.039, 0.03, 0.157],
-    [1.682, 0.359, 0.24, 0.037, 0.02, 0.057],
-    [1.83, 0.226, 0.202, 0.031],
-    [1.93, 0.18, 0.18],
-  ]);
-  ball(g, black, 0, 2.009, 0.051, 0.326, 0.366, 0.236, 24);
-  ball(g, white, 0, 1.986, 0.123, 0.269, 0.33, 0.214, 24);
-  ball(g, skin, 0, 1.98, 0.207, 0.193, 0.241, 0.154, 24);
-  oval(g, white, 1.988, 0.288, 0.196, 0.244, 0.031);
-  ball(g, white, 0, 2.183, 0.265, 0.228, 0.092, 0.08, 24);
-  ball(g, black, 0, 2.278, 0.175, 0.233, 0.087, 0.108, 24);
-  for (let s of [-1, 1]) {
-    const arm = group(g, 0.349 * s, 1.554, 0);
-    arm.rotation.z = s * 0.21;
-    tube(arm, fold, 0, -0.37, 0, 0.181, 0.116, 0.714, 12);
-    ball(arm, fold, 0, -0.036, 0, 0.132, 0.15, 0.159);
-    beam(
-      g,
-      black,
-      [0.455 * s, 0.928, 0.038],
-      [0.128 * s, 1.245, 0.348],
-      0.205,
-      0.126,
-      14,
-    );
-    beam(
-      g,
-      white,
-      [0.147 * s, 1.229, 0.327],
-      [0.111 * s, 1.268, 0.371],
-      0.103,
-      0.09,
-      14,
-    );
-    ball(g, skin, 0.086 * s, 1.29, 0.376, 0.067, 0.118, 0.063, 14).rotation.z =
-      -s * 0.38;
-    for (let j = 0; j < 4; j++)
-      ball(
-        g,
-        skin,
-        (0.026 + j * 0.018) * s,
-        1.391 - j * 0.014,
-        0.412,
-        0.015,
-        0.071,
-        0.021,
-      ).rotation.z = -s * 0.32;
-    ball(
-      g,
-      "#241828",
-      s * 0.083,
-      2.001,
-      0.346,
-      0.066,
-      0.037,
-      0.015,
-      16,
-    ).rotation.z = 0.24 * s;
-    ball(
-      g,
-      "!#ff3024",
-      s * 0.081,
-      2,
-      0.359,
-      0.038,
-      0.013,
-      0.012,
-      14,
-    ).rotation.z = 0.21 * s;
-    ball(g, "!#ffeeac", s * 0.08, 2, 0.372, 0.009, 0.011, 0.006);
-    beam(
-      g,
-      "#372435",
-      [s * 0.021, 2.033, 0.365],
-      [s * 0.132, 2.069, 0.333],
-      0.012,
-      0.006,
-    );
-    beam(
-      g,
-      "#792935",
-      [0, 1.873, 0.347],
-      [0.057 * s, 1.864, 0.329],
-      0.012,
-      0.003,
-    );
-    beam(g, gold, [0.17 * s, 1.709, 0.196], [0, 1.525, 0.321], 0.007);
+
+  function distance(ray) {
+    const { mesh, sheet } = active;
+    const contact = ray.intersectObject(mesh, false)[0];
+    if (!contact) return null;
+    const { printWeight } = mesh.geometry.attributes;
+    if (printWeight.getX(contact.face.a) < 0.5) return contact.distance;
+    const x = Math.floor(contact.uv.x * sheet.width);
+    const y = Math.floor((1 - contact.uv.y) * sheet.height);
+    return sheet.mask[y * sheet.width + x] ? contact.distance : null;
   }
-  ball(g, skin, 0, 1.938, 0.36, 0.028, 0.047, 0.023);
-  cross(g, gold, 0, 1.479, 0.334, 0.146);
-  const model = bake(g, true);
-  for (let s of [-1, 1])
-    glow(model, s * 0.081, 2, 0.39, 0.184, "#ff180e", 0.94);
-  return model;
+
+  function update(pos, clock, flinch, zombie) {
+    actor.position.set(pos.x, pos.y, pos.z);
+    const sway = Math.sin(clock * (zombie ? 3.3 : 1.7));
+    actor.rotation.set(
+      pos.angle - flinch * 0.39,
+      Math.atan2(-pos.x, -pos.z) - Math.sign(pos.x) * pos.stride * 0.43,
+      sway * (zombie ? 0.042 : 0.016),
+      "YXZ",
+    );
+    actor.visible = pos.visible;
+    keyLight.intensity = 1.72 + 0.21 * Math.sin(clock * 0.62);
+    candle.intensity =
+      2.5 + 0.47 * Math.sin(clock * 7.4) + 0.26 * Math.sin(clock * 17.2);
+    animateHabit(active, clock, pos, flinch, zombie);
+  }
+  return {
+    lights: [keyLight, rim, fill, candle],
+    actor,
+    select,
+    update,
+    distance,
+    get top() {
+      return active.top;
+    },
+    textures: Array.from(sheets.values(), (sheet) => sheet.map),
+  };
 }

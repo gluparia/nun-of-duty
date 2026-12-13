@@ -1,14 +1,13 @@
 import { createAimTracker } from "./aim.js";
 import { startMotion } from "./motion.js";
-import { report } from "./start.js";
+import { report, cast } from "./start.js";
 import { createRenderer } from "./renderer.ts";
 import { createLoop } from "./loop.ts";
 import { manageLifecycle } from "./lifecycle.ts";
 import * as T from "three";
 import { sky } from "./sky";
 import { yard, shadow } from "./yard";
-import { nun } from "./nun";
-import { round, step, pose } from "./round";
+import { round, step, pose, hit } from "./round";
 import { soft, rand, resetSeed } from "./model";
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector("canvas");
@@ -25,19 +24,26 @@ let s = round(),
   tilt = false,
   timeout;
 const tracker = createAimTracker();
+message(
+  navigator.maxTouchPoints
+    ? "Drag to aim · Tap anywhere to fire"
+    : "Drag to aim · Click to fire",
+  4300,
+);
 startMotion(window, controls.signal, aimWithMotion, message);
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(54, 1, 0.04, 125);
+  camera = new T.PerspectiveCamera(71, 1, 0.04, 125);
 camera.position.set(0, 1.65, 0);
 camera.rotation.order = "YXZ";
 scene.background = new T.Color("#6086ac");
-scene.fog = new T.FogExp2("#6186aa", 0.033);
-sky(scene);
+scene.fog = new T.FogExp2("#587cab", 0.029);
+const animateSky = sky(scene);
 resetSeed();
-const cover = yard(scene),
-  actor = nun(),
+const { cover, animate: animateYard } = yard(scene),
   shade = shadow(scene);
-scene.add(actor);
+const { actor } = cast;
+cast.select(s.nun);
+scene.add(actor, ...cast.lights);
 const sparks = new T.BufferGeometry(),
   dust = [];
 for (let i = 0; i < 240; i++)
@@ -64,9 +70,9 @@ function target() {
   if (s.fall || !actor.visible) return false;
   ray.setFromCamera(center, camera);
   ray.far = 12;
-  const hit = ray.intersectObject(actor, false)[0];
-  if (!hit) return false;
-  ray.far = hit.distance;
+  const distance = cast.distance(ray);
+  if (distance === null) return false;
+  ray.far = distance;
   return ray.intersectObject(cover, false).length === 0;
 }
 function hud() {
@@ -119,21 +125,23 @@ function shoot() {
   tone(190, 29, 0.29, 0.48, "triangle");
   tone(780, 49, 0.14, 0.18, "sawtooth");
   if (target()) {
-    s.score += 100;
-    s.fall = 0.001;
-    tone(1190, 1110, 0.71, 0.105);
-    $("reward").animate(
-      [
-        { opacity: 1, top: "43%" },
-        { opacity: 0, top: "33%" },
-      ],
-      650,
-    );
+    hit(s);
+    if (s.fall) {
+      tone(1190, 1110, 0.71, 0.105);
+      $("reward").animate(
+        [
+          { opacity: 1, top: "43%" },
+          { opacity: 0, top: "33%" },
+        ],
+        650,
+      );
+    } else {
+      tone(360, 180, 0.18, 0.15);
+    }
   }
   if (!s.ammo) reload();
   hud();
 }
-$("fire").onclick = shoot;
 $("reload").onclick = reload;
 $("sound").onclick = () => {
   muted = !muted;
@@ -170,6 +178,8 @@ $("pause").onclick = pause;
 $("resume").onclick = resume;
 $("restart").onclick = () => {
   s = round();
+  cast.select(s.nun);
+  $("health").hidden = true;
   pitch = yaw = aimX = aimY = kick = 0;
   hud();
   resume();
@@ -177,24 +187,33 @@ $("restart").onclick = () => {
 listen(document, "visibilitychange", () => {
   if (document.hidden && s.running) pause();
 });
-canvas.onpointerdown = (e) => {
-  if (s.paused) return;
+// A small amount of finger motion is normal during a tap. Once a drag
+// starts, lifting the pointer must never fire, even back at the origin.
+listen(canvas, "pointerdown", (e) => {
+  if (s.paused || drag || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
-  drag = [e.clientX, e.clientY, e.pointerId];
-};
-canvas.onpointermove = (e) => {
-  if (!drag || drag[2] !== e.pointerId) return;
-  const dx = e.clientX - drag[0],
-    dy = e.clientY - drag[1];
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+});
+listen(canvas, "pointermove", (e) => {
+  if (drag?.id !== e.pointerId) return;
+  const dx = e.clientX - drag.x,
+    dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) < 7) return;
+  drag.moved = true;
+  drag.x = e.clientX;
+  drag.y = e.clientY;
   const k = (camera.fov * Math.PI) / 180 / innerHeight;
   aimX = clamp(aimX - dx * k, -0.38, 0.38);
   aimY = clamp(aimY - dy * k, -0.31, 0.19);
-  drag = [e.clientX, e.clientY, e.pointerId];
   tracker.reset();
-  if (dx || dy) s.running = true;
-};
+  s.running = true;
+});
 function endDrag(e) {
-  if (drag?.[2] === e.pointerId) drag = null;
+  if (drag?.id !== e.pointerId) return;
+  const tap =
+    !drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7;
+  drag = null;
+  if (tap && e.type === "pointerup") shoot();
 }
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
   listen(canvas, event, endDrag);
@@ -233,22 +252,20 @@ let clock = 0;
 function draw(dt) {
   if (s.paused) return;
   clock += dt;
+  animateSky(clock);
+  animateYard(clock);
   const old = Math.ceil(s.time),
     loading = s.reload > 0;
+  const previous = s.nun;
   step(s, dt);
+  if (previous !== s.nun) cast.select(s.nun);
   if (old !== Math.ceil(s.time) || (loading && !s.reload)) {
     if (loading && !s.reload) tone(470, 170, 0.12, 0.1, "square");
     hud();
   }
   const pos = pose(s);
-  actor.position.set(pos.x, pos.y, pos.z);
-  actor.rotation.set(
-    pos.angle,
-    Math.atan2(-pos.x, -pos.z),
-    0.024 * Math.sin(clock * 1.8),
-    "YXZ",
-  );
-  actor.visible = shade.visible = pos.visible;
+  cast.update(pos, clock, s.flinch, s.nun.zombie);
+  shade.visible = pos.visible;
   shade.position.set(pos.x, 0.049, pos.z);
   specks.position.y = 0.36 * Math.sin(clock * 0.67);
   specks.position.x = 0.46 * Math.sin(clock * 0.35);
@@ -258,7 +275,23 @@ function draw(dt) {
   camera.rotation.set(0.048 + pitch + kick, yaw, 0);
   kick *= Math.exp(-dt * 19);
   renderer.render(scene, camera);
-  const screenX = actor.position.clone().setY(1.4).project(camera).x;
+  const projected = actor.position.clone();
+  projected.y += cast.top + 0.11;
+  projected.project(camera);
+  const screenX = projected.x;
+  const health = $("health");
+  health.hidden =
+    !s.nun.zombie ||
+    !actor.visible ||
+    s.fall > 0 ||
+    pos.y < -0.1 ||
+    Math.abs(screenX) > 1;
+  if (!health.hidden) {
+    health.style.left = (screenX + 1) * 50 + "%";
+    health.style.top = (1 - projected.y) * 50 + "%";
+    const label = s.nun.remaining + " / " + s.nun.maxHits;
+    if (health.textContent !== label) health.textContent = label;
+  }
   $("direction").hidden = !actor.visible || s.fall > 0 || Math.abs(screenX) < 1;
   $("direction").classList.toggle("left", screenX < 0);
   $("reticle").classList.toggle("lock", target());
@@ -270,11 +303,12 @@ function cleanup() {
   clearTimeout(timeout);
   for (const button of document.querySelectorAll("button"))
     button.onclick = null;
-  canvas.onpointerdown = canvas.onpointermove = menu.oncancel = null;
+  menu.oncancel = null;
   audio?.close();
-  const assets = new Set([cover.geometry]);
+  const assets = new Set([cover.geometry, ...cast.textures]);
   scene.traverse((item) => {
     if (item.geometry) assets.add(item.geometry);
+    if (item.skeleton) assets.add(item.skeleton);
     if (item.material) assets.add(item.material);
     if (item.material?.map) assets.add(item.material.map);
   });

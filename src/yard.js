@@ -1,3 +1,4 @@
+import { atmosphere } from "./atmosphere";
 import * as T from "three";
 import {
   group,
@@ -111,7 +112,7 @@ function fence(g, x, z, len, angle = 0) {
     tube(t, iron, i, y, 0, 0.085, 0, 0.25, 4);
   }
 }
-function lamp(g, scene, x, z, h) {
+function lamp(g, scene, flames, x, z, h) {
   const t = group(g, x, 0, z);
   tube(t, iron, 0, h / 2, 0, 0.066, 0.047, h);
   for (let y of [h - 0.44, h - 0.33, 0.19])
@@ -130,8 +131,43 @@ function lamp(g, scene, x, z, h) {
   tube(t, iron, 0, h + 0.39, 0, 0.48, 0.08, 0.28, 4).rotation.y = 0.785;
   ball(t, iron, 0, h + 0.57, 0, 0.084, 0.15, 0.084);
   lights.push(V(x, h, z));
-  glow(scene, x, h, z + 0.32, 2.9, "#ff7522", 0.8);
+  flames.push(glow(scene, x, h, z + 0.32, 3.65, "#ff7522", 0.85));
   glow(scene, x, h, z + 0.35, 1, "#ffb232");
+}
+function bouquet(g, x, z) {
+  for (let i = 0; i < 7; i++) {
+    const a = x + rand(-0.28, 0.28),
+      b = z + rand(-0.19, 0.19),
+      y = rand(0.22, 0.56);
+    beam(g, "#3e7054", [x, 0, z], [a, y, b], 0.013);
+    for (const side of [-1, 1])
+      ball(
+        g,
+        "#56824a",
+        a + side * 0.076,
+        y - 0.112,
+        b,
+        0.041,
+        0.132,
+        0.045,
+        6,
+      ).rotation.z = -side * 0.92;
+    for (let j = 0; j < 5; j++) {
+      const a1 = j * Math.PI * 0.4;
+      ball(
+        g,
+        j % 2 ? "#a32143" : "#731631",
+        a + 0.038 * Math.sin(a1),
+        y + 0.038 * Math.cos(a1),
+        b,
+        0.038,
+        0.041,
+        0.047,
+        6,
+      );
+    }
+    ball(g, "#efa353", a, y, b + 0.045, 0.017);
+  }
 }
 function ground(g) {
   box(g, "#354557", 0, -0.11, -12, 80, 0.2, 68);
@@ -177,10 +213,12 @@ function ground(g) {
       idx.push(k, k + 1, k + 2);
     }
   }
-  faces(g, "#385261", pts, idx);
+  faces(g, "#366069", pts, idx).sways = true;
 }
 export function yard(scene) {
   const g = group();
+  const flames = [],
+    banks = [];
   chapel(g);
   for (let i = 0; i < 125; i++) {
     const x = rand(-41, 41),
@@ -235,7 +273,7 @@ export function yard(scene) {
     [-1.49, -12.67, 2.47],
     [-7.83, -16.75, 2.57],
   ])
-    lamp(g, scene, x, z, h);
+    lamp(g, scene, flames, x, z, h);
   for (let [x, z] of [
     [-2.18, -4.77],
     [2.37, -5.04],
@@ -249,11 +287,66 @@ export function yard(scene) {
         h = rand(0.1, 0.32);
       tube(g, "#ebcc96", a, h / 2, b, 0.046, 0.043, h);
       ball(g, "!#ffe782", a, h + 0.05, b, 0.027, 0.079, 0.03);
-      glow(scene, a, h + 0.06, b, 0.5, "#ff7318", 0.74);
+      flames.push(glow(scene, a, h + 0.06, b, 0.62, "#ff6112", 0.85));
     }
     lights.push(V(x, 0.11, z));
   }
   ground(g);
+  // Irregular boughs break up the distant conifers.
+  for (let i = 0; i < 92; i++) {
+    const x = rand(-44, 44),
+      z = rand(-36, -22),
+      h = rand(2, 8.2);
+    for (let j = 0; j < 5; j++) {
+      const bough = tube(
+        g,
+        "#1a2845",
+        x + rand(-0.18, 0.18),
+        h * (0.28 + j * 0.15),
+        z,
+        h * (0.205 - j * 0.029),
+        0,
+        h * 0.4,
+        6,
+      );
+      bough.rotation.z = rand(-0.18, 0.18);
+    }
+  }
+  for (const [x, z] of [
+    [-3.06, -4.8],
+    [2.97, -4.88],
+    [-1.89, -5.48],
+    [2.28, -3.85],
+    [-2.03, -3.65],
+    [3.87, -5.31],
+  ])
+    bouquet(g, x, z);
+  for (const [x, z] of [
+    [-6.21, -5.81],
+    [5.42, -5.19],
+    [-4.2, -7.6],
+    [3.71, -6.8],
+    [-1.82, -8.91],
+  ]) {
+    for (let i = 0; i < 6; i++) {
+      const a = rand(0, Math.PI * 2);
+      const stem = group(g, x, 0, z, a);
+      for (let j = 0; j < 6; j++) {
+        const leaf = ball(
+          stem,
+          j % 2 ? "#3a635a" : "#2c5051",
+          0,
+          0.09 + j * 0.047,
+          0.08 * j,
+          0.125 - j * 0.011,
+          0.035,
+          0.167,
+          6,
+        );
+        leaf.rotation.x = -0.73 + 0.12 * j;
+      }
+    }
+  }
   const mesh = bake(g);
   scene.add(mesh);
   for (let i = 0; i < 16; i++) {
@@ -266,6 +359,7 @@ export function yard(scene) {
       "#86b5ef",
       0.21,
     );
+    banks.push(mist);
     mist.scale.set(rand(5, 14), rand(1.2, 3.2), 1);
   }
   glow(scene, -7.13, 6.27, -19.13, 5.5, "#ff9626", 0.26);
@@ -300,7 +394,10 @@ export function yard(scene) {
   }
   geometry.setAttribute("position", positions);
   geometry.setIndex(subset);
-  return new T.Mesh(geometry, mesh.material);
+  return {
+    cover: new T.Mesh(geometry, mesh.material),
+    animate: atmosphere(mesh.material, flames, banks),
+  };
 }
 export function shadow(scene) {
   const m = new T.Mesh(

@@ -3,6 +3,7 @@ export const V = (...a) => new T.Vector3(...a);
 let seed = 778;
 export function resetSeed() {
   seed = 778;
+  lights.length = 0;
 }
 export function rand(a = 0, b = 1) {
   seed = (seed * 16807) % 2147483647;
@@ -68,10 +69,11 @@ export function cross(g, c, x, y, z, h, w = 0.62) {
 }
 export const lights = [];
 // Bake moonlight, ground occlusion and lantern falloff into a single batch.
-export function bake(g, actor = false) {
+export function bake(g) {
   g.updateMatrixWorld(true);
   const positions = [],
     colors = [],
+    firelight = [],
     uv = [],
     indices = [],
     p = V(),
@@ -89,29 +91,31 @@ export function bake(g, actor = false) {
     for (let i = 0; i < position.count; i++) {
       p.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
       positions.push(p.x, p.y, p.z);
-      if (!actor) uv.push((p.x + 0.57 * p.z) / 3, (p.y + 0.72 * p.z) / 3);
+      uv.push((p.x + 0.57 * p.z) / 3, (p.y + 0.72 * p.z) / 3);
       if (!lit) {
         colors.push(base.r, base.g, base.b);
+        firelight.push(base.r * 0.32, base.g * 0.32, base.b * 0.32, 0);
         continue;
       }
       n.fromBufferAttribute(normal, i).applyNormalMatrix(nm);
       const key = Math.max(0, n.dot(sun)),
         fill = Math.max(0, n.z * 0.8 - n.x * 0.45 + n.y * 0.25);
-      const ao = actor ? 1 : 0.52 + 0.48 * Math.min(1, Math.max(0, p.y) * 1.8);
+      const ao = 0.52 + 0.48 * Math.min(1, Math.max(0, p.y) * 1.8);
       const f = ao * (0.31 + key * 0.9 + fill * 0.33 + n.y * 0.12);
       let glow = 0;
-      if (!actor)
-        for (const light of lights) {
-          const d = p.distanceToSquared(light);
-          if (d < 10)
-            glow +=
-              Math.max(0, 1 / (0.36 + d) - 0.096) * (light.y < 1 ? 0.76 : 2.5);
-        }
-      colors.push(
-        base.r * (f * 0.68 + glow * 2),
-        base.g * (f * 0.89 + glow * 0.61),
-        base.b * (f * 1.18 + glow * 0.12),
+      for (const light of lights) {
+        const d = p.distanceToSquared(light);
+        if (d < 10)
+          glow +=
+            Math.max(0, 1 / (0.36 + d) - 0.096) * (light.y < 1 ? 0.76 : 2.5);
+      }
+      firelight.push(
+        base.r * glow * 2.56,
+        base.g * glow * 0.81,
+        base.b * glow * 0.135,
+        o.sways ? Math.max(0, p.y) : 0,
       );
+      colors.push(base.r * f * 0.61, base.g * f * 0.85, base.b * f * 1.24);
     }
     for (const i of o.geo.index.array) indices.push(i + offset);
   });
@@ -123,26 +127,25 @@ export function bake(g, actor = false) {
     vertexColors: true,
     side: T.DoubleSide,
   });
-  if (!actor) {
-    geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-    const grain = canvas(512);
-    grain.fillStyle = "#eeeeee";
-    grain.fillRect(0, 0, 512, 512);
-    for (let n = 16; n <= 512; n *= 2) {
-      const b = canvas(n),
-        data = b.createImageData(n, n);
-      for (let i = 0; i < n * n * 4; i += 4) {
-        const value = rand(0, 255);
-        data.data.set([value, value, value, 255], i);
-      }
-      b.putImageData(data, 0, 0);
-      grain.globalAlpha = n === 512 ? 0.19 : 0.13;
-      grain.drawImage(b.canvas, 0, 0, 512, 512);
+  geo.setAttribute("firelight", new T.Float32BufferAttribute(firelight, 4));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  const grain = canvas(512);
+  grain.fillStyle = "#eeeeee";
+  grain.fillRect(0, 0, 512, 512);
+  for (let n = 16; n <= 512; n *= 2) {
+    const b = canvas(n),
+      data = b.createImageData(n, n);
+    for (let i = 0; i < n * n * 4; i += 4) {
+      const value = rand(0, 255);
+      data.data.set([value, value, value, 255], i);
     }
-    material.map = texture(grain);
-    material.map.wrapS = material.map.wrapT = T.RepeatWrapping;
-    material.color.setScalar(2.39);
+    b.putImageData(data, 0, 0);
+    grain.globalAlpha = n === 512 ? 0.19 : 0.13;
+    grain.drawImage(b.canvas, 0, 0, 512, 512);
   }
+  material.map = texture(grain);
+  material.map.wrapS = material.map.wrapT = T.RepeatWrapping;
+  material.color.setScalar(2.39);
   return new T.Mesh(geo, material);
 }
 export function canvas(w, h = w) {

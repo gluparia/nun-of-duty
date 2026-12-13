@@ -1,8 +1,17 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+async function freezeClock(page: Page) {
+  // Draw each orientation at a known simulation time. On software WebGL,
+  // continuous redraws can otherwise swamp the browser during a resize.
+  const now = new Date("2026-01-01T12:00:00Z");
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(new Date(now.getTime() + 1000));
+}
 
 test("Nun of duty fills both orientations, fires, pauses and restores WebGL", async ({
   page,
 }, info) => {
+  await freezeClock(page);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("./");
@@ -14,7 +23,9 @@ test("Nun of duty fills both orientations, fires, pauses and restores WebGL", as
     "WebGL unavailable",
   );
   const canvas = page.locator("canvas");
-  await expect(canvas).toHaveAttribute("data-engine", /three/i);
+  await expect(canvas).toHaveAttribute("data-engine", /three/i, {
+    timeout: 30000,
+  });
   const { width, height } = page.viewportSize()!;
   for (const size of [
     { width, height },
@@ -28,13 +39,27 @@ test("Nun of duty fills both orientations, fires, pauses and restores WebGL", as
         ),
       )
       .toBeLessThan(0.02);
+    await page.clock.fastForward(160);
     await page.screenshot({
       path: info.outputPath(size.width + ".png"),
       scale: "css",
     });
   }
-  await page.locator("#fire").click();
+  await expect(page.locator("#fire")).toHaveCount(0);
+  await page.locator("#sound").click();
+  await page.mouse.move(80, 130);
+  await page.mouse.down();
+  await page.mouse.move(125, 150);
+  await page.clock.fastForward(120);
+  await page.mouse.move(80, 130);
+  await page.mouse.up();
+  await expect(page.locator("#ammo .empty")).toHaveCount(0);
+  const position = { x: 63, y: 93 };
+  if (info.project.use.hasTouch) await canvas.tap({ position });
+  else await canvas.click({ position });
   await expect(page.locator("#ammo .empty")).toHaveCount(1);
+  await page.clock.fastForward(1100);
+  await expect(page.locator("#time")).toHaveText("00:59");
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
       value: true,
@@ -74,10 +99,14 @@ test("motion starts on the first tap on iOS and on load where supported", async 
   page,
   browserName,
 }, info) => {
+  await freezeClock(page);
   const appleTouch = ["ios", "tablet"].includes(info.project.name);
   const gestureRequired = browserName === "webkit";
   await page.addInitScript(
     ({ appleTouch, gestureRequired }) => {
+      // Use the low end of each independent roll to get a two-hit zombie.
+      const roll = Math.random;
+      Math.random = () => roll() * 0.04;
       let calls = 0;
       let inGesture = false;
       const activate = (event: Event) => {
@@ -121,6 +150,13 @@ test("motion starts on the first tap on iOS and on load where supported", async 
     "WebGL unavailable",
   );
   const html = page.locator("html");
+  await expect(page.locator("canvas")).toHaveAttribute(
+    "data-engine",
+    /three/i,
+    { timeout: 30000 },
+  );
+  await page.clock.fastForward(100);
+  await expect(page.locator("#health")).toHaveText("2 / 2");
   if (gestureRequired) {
     await expect(page.locator("#notice")).toHaveText(
       "Tap anywhere to enable tilt",
@@ -157,6 +193,9 @@ test("motion starts on the first tap on iOS and on load where supported", async 
       }),
     );
   });
+  // Let any kick from the permission tap subside.
+  await page.clock.fastForward(350);
+  await page.clock.fastForward(200);
   const reticle = page.locator("#reticle");
   await expect(reticle).toHaveClass(/lock/);
   const offset = await reticle.evaluate((el) => {
@@ -167,4 +206,15 @@ test("motion starts on the first tap on iOS and on load where supported", async 
     );
   });
   expect(offset).toBeLessThan(1);
+  const playfield = page.locator("canvas");
+  const position = { x: 53, y: 115 };
+  if (info.project.use.hasTouch) await playfield.tap({ position });
+  else await playfield.click({ position });
+  await page.clock.fastForward(180);
+  await expect(page.locator("#health")).toHaveText("1 / 2");
+  await expect(page.locator("#score")).toHaveText("000000");
+  await page.keyboard.press("Space");
+  await expect(page.locator("#score")).toHaveText("000100");
+  await page.clock.fastForward(90);
+  await expect(page.locator("#health")).toBeHidden();
 });

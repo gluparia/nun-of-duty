@@ -40,11 +40,6 @@
       <symbol id="refresh" viewBox="0 0 24 24">
         <path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7" />
       </symbol>
-      <symbol id="scope" viewBox="0 0 48 48">
-        <circle cx="24" cy="24" r="15.5" />
-        <path d="M24 2v13m0 18v13M2 24h13m18 0h13" />
-        <circle cx="24" cy="24" r="2.2" fill="currentColor" />
-      </symbol>
     </svg>
     <main id="game"><canvas></canvas></main>
     <div id="error" role="alert" hidden></div>
@@ -81,6 +76,7 @@
       </div>
       <div id="direction" hidden></div>
       <div id="reward">+100</div>
+      <div id="health" hidden></div>
       <div id="notice" role="status"></div>
       <div id="mag">
         <button id="reload" title="Reload (R)" aria-label="Reload">
@@ -88,9 +84,6 @@
         </button>
         <div id="ammo"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </div>
-      <button id="fire" title="Fire (Space)" aria-label="Fire">
-        <svg><use href="#scope" /></svg>
-      </button>
     </div>
     <dialog>
       <svg><use href="#skull" /></svg>
@@ -98,8 +91,8 @@
       <h1>Paused</h1>
       <p id="result"></p>
       <p>
-        Drag or tilt to aim. Tap the red button or press Space to fire. Reload
-        with the arrow or R.
+        Drag or tilt to aim. Tap anywhere or press Space to fire at the
+        crosshair. Reload with the arrow or R.
       </p>
       <button id="resume">Resume</button>
       <button id="restart">Restart</button>

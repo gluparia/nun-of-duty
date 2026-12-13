@@ -5,7 +5,6 @@
   --ink: #080b15;
   --inset: clamp(18px, 3.5vmin, 42px);
   --small: 46px;
-  --fire: 116px;
   color: #fff7e7;
   background: var(--ink);
   font:
@@ -219,54 +218,6 @@ i.empty {
     transform: rotate(360deg);
   }
 }
-#fire {
-  position: absolute;
-  bottom: 9px;
-  right: 9px;
-  width: var(--fire);
-  height: var(--fire);
-  border: 2px solid var(--gold);
-  background: radial-gradient(
-    circle at 50% 34%,
-    #f04639,
-    #af101e 55%,
-    #650d18 76%
-  );
-  box-shadow:
-    0 0 0 5px #180f19c9,
-    0 0 0 6px #deb77d,
-    0 5px 22px 7px #0009,
-    inset 0 0 12px #380008;
-}
-#fire:after {
-  content: "";
-  position: absolute;
-  inset: 6px;
-  border: 1px solid #fff2bd82;
-  border-radius: 50%;
-}
-#fire:before {
-  content: "";
-  position: absolute;
-  inset: -11px;
-  background: conic-gradient(
-    from -2deg,
-    var(--gold) 4deg,
-    transparent 4deg 90deg,
-    var(--gold) 90deg 94deg,
-    transparent 94deg 180deg,
-    var(--gold) 180deg 184deg,
-    transparent 184deg 270deg,
-    var(--gold) 270deg 274deg,
-    transparent 274deg
-  );
-  mask: radial-gradient(circle, transparent 62%, black 63%);
-  border-radius: 50%;
-}
-#fire svg {
-  stroke-width: 2.6;
-  filter: drop-shadow(0 2px 2px #4d0019);
-}
 #reticle,
 #reward,
 #notice {
@@ -285,13 +236,25 @@ i.empty {
 #reticle.lock svg {
   color: #ff413a;
 }
+#health {
+  position: fixed;
+  transform: translate(-50%, -100%);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border-bottom: 2px solid #fc5444;
+  background: #170d1bde;
+  color: #fff5ec;
+  font-size: 15px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
 #reward {
   opacity: 0;
   font: 700 27px Cinzel;
   color: var(--gold);
 }
 #notice {
-  top: 73%;
+  top: 78%;
   width: max-content;
   max-width: min(76vw, 22rem);
   text-align: center;
@@ -347,7 +310,6 @@ dialog button {
 @media (max-width: 730px), (max-height: 560px) {
   :root {
     --small: 39px;
-    --fire: 88px;
     --inset: 17px;
   }
   #points {

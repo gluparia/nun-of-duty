@@ -20,6 +20,13 @@ async function rotate(page: Page, toPortrait: boolean) {
   await page.clock.fastForward(100);
 }
 
+async function chooseManual(page: Page) {
+  const guide = page.locator("#guide");
+  await expect(guide).toBeVisible({ timeout: 30000 });
+  await page.locator("#manual").click();
+  await expect(guide).toBeHidden();
+}
+
 async function freezeClock(page: Page) {
   // Draw each orientation at a known simulation time. On software WebGL,
   // continuous redraws can otherwise swamp the browser during a resize.
@@ -74,6 +81,8 @@ test("portrait pauses play and landscape fills the viewport and restores WebGL",
       scale: "css",
     });
   }
+  await chooseManual(page);
+  await expect(page.locator("#ammo .empty")).toHaveCount(0);
   await expect(page.locator("#fire")).toHaveCount(0);
   await page.locator("#sound").click();
   await page.mouse.move(80, 130);
@@ -111,6 +120,7 @@ test("portrait pauses play and landscape fills the viewport and restores WebGL",
   await rotate(page, false);
   await expect(page.getByRole("dialog")).toContainText("Paused");
   await page.locator("#restart").click();
+  await expect(page.locator("#guide")).toBeHidden();
   await expect(page.locator("#ammo .empty")).toHaveCount(0);
   const ext = await canvas.evaluateHandle((c: HTMLCanvasElement) =>
     c.getContext("webgl2")!.getExtension("WEBGL_lose_context"),
@@ -164,6 +174,7 @@ test.describe("Italian interface", () => {
     await page.setViewportSize({ width: 844, height: 280 });
     await page.clock.fastForward(100);
     await expect(canvas).toHaveAttribute("data-orientation", "landscape");
+    if (info.project.name !== "ios") await chooseManual(page);
     const fullscreen = page.locator("#fullscreen");
     if (info.project.name === "android") {
       await expect(fullscreen).toHaveAccessibleName("Schermo intero");
@@ -183,6 +194,7 @@ test.describe("Italian interface", () => {
     } else await expect(fullscreen).toBeHidden();
     if (info.project.name === "ios") {
       await expect(tip).toBeVisible();
+      await expect(page.locator("#guide")).toBeHidden();
       await expect(tip).toContainText("Aggiungi alla schermata Home");
       expect(
         await tip.evaluate((el) => el.scrollHeight <= el.clientHeight),
@@ -194,6 +206,15 @@ test.describe("Italian interface", () => {
       await tip.getByRole("button", { name: "Gioca in Safari" }).tap();
       await page.setViewportSize({ width: 667, height: 245 });
       await page.clock.fastForward(100);
+      const guide = page.locator("#guide");
+      await expect(guide).toContainText("accelerometro");
+      const lines = guide.getByRole("listitem");
+      await expect(lines.nth(2)).toHaveText("Tocca ovunque per sparare.");
+      await expect(lines.nth(3)).toHaveText("Tocca il tamburo per ricaricare.");
+      expect(
+        await guide.evaluate((el) => el.scrollHeight <= el.clientHeight),
+      ).toBe(true);
+      await chooseManual(page);
     }
     await expect(tip).toBeHidden();
     await expect(page.locator("#points span")).toHaveText("Punteggio");
@@ -205,56 +226,38 @@ test.describe("Italian interface", () => {
   });
 });
 
-test("motion starts on the first tap on iOS and on load where supported", async ({
+test("motion starts only after the player selects Enable tilt", async ({
   page,
-  browserName,
 }, info) => {
   await freezeClock(page);
   await page.setViewportSize(landscape(page));
-  const appleTouch = ["ios", "tablet"].includes(info.project.name);
-  const gestureRequired = browserName === "webkit";
-  await page.addInitScript(
-    ({ appleTouch, gestureRequired }) => {
-      // Use the low end of each independent roll to get a two-hit zombie.
-      const roll = Math.random;
-      Math.random = () => roll() * 0.04;
-      let calls = 0;
-      let inGesture = false;
-      const activate = (event: Event) => {
-        if (!event.isTrusted) return;
-        inGesture = true;
+  await page.addInitScript(() => {
+    // Use the low end of each independent roll to get a two-hit zombie.
+    const roll = Math.random;
+    Math.random = () => roll() * 0.04;
+    let calls = 0;
+    let inGesture = false;
+    window.addEventListener(
+      "click",
+      (e) => {
+        inGesture = e.isTrusted;
         setTimeout(() => {
           inGesture = false;
         }, 0);
-      };
-      // Safari can silently deny a pre-gesture request. Model the native
-      // permission boundary with a trusted click or touchend in the page.
-      for (const name of ["touchend", "click"]) {
-        window.addEventListener(name, activate, true);
-      }
-      for (const name of ["DeviceMotionEvent", "DeviceOrientationEvent"])
-        Object.defineProperty(window, name, {
-          configurable: true,
-          value: {
-            requestPermission: async () => {
-              document.documentElement.dataset.motionRequested = String(
-                ++calls,
-              );
-              if (
-                appleTouch &&
-                !inGesture &&
-                !navigator.userActivation?.isActive
-              )
-                return "denied";
-              if (gestureRequired && !appleTouch && calls === 1)
-                throw new DOMException("Requires a gesture", "NotAllowedError");
-              return "granted";
-            },
+      },
+      true,
+    );
+    for (const name of ["DeviceMotionEvent", "DeviceOrientationEvent"])
+      Object.defineProperty(window, name, {
+        configurable: true,
+        value: {
+          requestPermission: async () => {
+            document.documentElement.dataset.motionRequested = String(++calls);
+            return inGesture ? "granted" : "denied";
           },
-        });
-    },
-    { appleTouch, gestureRequired },
-  );
+        },
+      });
+  });
   await page.goto("./");
   test.skip(
     await page.getByText(/WebGL 2 is unavailable/).isVisible(),
@@ -268,21 +271,15 @@ test("motion starts on the first tap on iOS and on load where supported", async 
   );
   await page.clock.fastForward(100);
   await expect(page.locator("#health")).toHaveText("2 / 2");
-  if (gestureRequired) {
-    await expect(page.locator("#notice")).toHaveText(
-      "Tap anywhere to enable tilt",
-    );
-    if (appleTouch)
-      await expect(html).not.toHaveAttribute("data-motion-requested", /.+/);
-    else await expect(html).toHaveAttribute("data-motion-requested", "1");
-    const canvas = page.locator("canvas");
-    if (info.project.use.hasTouch) await canvas.tap();
-    else await canvas.click();
-  }
-  await expect(html).toHaveAttribute(
-    "data-motion-requested",
-    gestureRequired && !appleTouch ? "2" : "1",
-  );
+  await expect(page.locator("#guide")).toBeVisible();
+  await expect(page.locator("#guide")).toContainText("accelerometer");
+  await expect(html).not.toHaveAttribute("data-motion-requested", /.+/);
+  const allow = page.locator("#allow-motion");
+  if (info.project.use.hasTouch) await allow.tap();
+  else await allow.click();
+  await expect(page.locator("#guide")).toBeHidden();
+  await expect(html).toHaveAttribute("data-motion-requested", "1");
+  await expect(page.locator("#ammo .empty")).toHaveCount(0);
   await expect(page.locator("#tilt")).toHaveCount(0);
   await page.evaluate(() => {
     const orient = (alpha: number, beta: number) =>
@@ -304,7 +301,7 @@ test("motion starts on the first tap on iOS and on load where supported", async 
       }),
     );
   });
-  // Let any kick from the permission tap subside.
+  // Let the camera settle after the turn.
   await page.clock.fastForward(350);
   await page.clock.fastForward(200);
   const reticle = page.locator("#reticle");
@@ -369,6 +366,7 @@ test("a headshot stops a charge and three contacts end a run", async ({
       timeout: 30000,
     },
   );
+  await chooseManual(page);
   const hearts = page.locator("#hearts svg:not(.empty)");
   const { width, height } = page.viewportSize()!;
   const fov = fieldOfView(width / height);
@@ -391,14 +389,22 @@ test("a headshot stops a charge and three contacts end a run", async ({
   const points = Number(await page.locator("#score").textContent());
   expect(points).toBeGreaterThan(100);
   expect(points % 2).toBe(0);
-  await page.clock.fastForward(1200);
-  // Reach 29.9 seconds with a low score. The walk must start at 30.
+  await page.clock.fastForward(110);
+  await page.screenshot({
+    path: info.outputPath("headshot.png"),
+    scale: "css",
+  });
+  await page.clock.fastForward(1090);
+  // At 30 seconds the last regular nun has 350 ms left before she retreats.
   const canvas = page.locator("canvas");
   for (let i = 0; i < 4; i++) await page.clock.fastForward(6000);
   await page.clock.fastForward(4400);
   await expect(canvas).toHaveAttribute("data-place", "cemetery");
   await expect(canvas).not.toHaveAttribute("data-travel", /.+/);
   await page.clock.fastForward(100);
+  await expect(canvas).not.toHaveAttribute("data-travel", /.+/);
+  await expect(page.locator("#reticle")).toBeVisible();
+  await page.clock.fastForward(350);
   await expect(canvas).toHaveAttribute("data-travel", "front");
   await page.clock.fastForward(2100);
   await expect(page.locator("#reticle")).toBeHidden();

@@ -6,6 +6,29 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
+    <meta
+      name="description"
+      content="Play Nun of Duty, a 3D arcade shooter in your browser. Tilt or drag to aim and stop the red-eyed nuns before they take your last heart."
+    />
+    <meta property="og:title" content="Nun of Duty" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://nunofduty.giorgioluparia.com/" />
+    <meta
+      property="og:description"
+      content="Play Nun of Duty, a 3D arcade shooter in your browser. Tilt or drag to aim and stop the red-eyed nuns before they take your last heart."
+    />
+    <meta
+      property="og:image"
+      content="https://nunofduty.giorgioluparia.com/nun-of-duty.jpg"
+    />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="The Nun of Duty title and gold Charmer emblem above the moonlit cemetery."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#0c1121" />
     <meta name="apple-mobile-web-app-title" content="Nun of Duty" />
     <link
@@ -151,6 +174,67 @@
       <h2 id="rotate-title" data-copy="rotate"></h2>
       <p data-copy="rotateHelp"></p>
     </aside>
+    <dialog
+      id="guide"
+      aria-labelledby="guide-title"
+      aria-describedby="guide-help"
+    >
+      <h2 id="guide-title">
+        <img src="/icon-192.png?v=charmer" alt="" />
+        <span data-copy="howTo"></span>
+      </h2>
+      <ul id="guide-help">
+        <li>
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <g transform="rotate(-22 16 16)">
+              <rect x="10" y="5" width="12" height="22" rx="2.6" />
+              <path d="M15 24h2" />
+            </g>
+            <path
+              d="M4 20a13 13 0 0 1 0-9m-3 2 3-3 2 4M28 12a13 13 0 0 1 0 9m3-2-3 3-2-4"
+            />
+          </svg>
+          <span data-copy="tiltHelp"></span>
+        </li>
+        <li>
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path
+              d="M8 6h16M11 3 8 6l3 3m10-6 3 3-3 3M14 29l-7-8c-1.6-2.4 1-4 3-2.6l3 2.4V12a2 2 0 0 1 4 0v5c4 0 10 1 9 6l-2 6Z"
+            />
+          </svg>
+          <span data-copy="dragHelp"></span>
+        </li>
+        <li>
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="10.5" />
+            <path d="M16 2v8m0 12v8M2 16h8m12 0h8" />
+            <circle cx="16" cy="16" r="1.2" fill="currentColor" />
+          </svg>
+          <span data-copy="fireHelp"></span>
+        </li>
+        <li>
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path
+              d="M4 10A13.5 13.5 0 0 1 26 7h-5m5 0V2M28 22A13.5 13.5 0 0 1 6 25h5m-5 0v5"
+            />
+            <circle cx="16" cy="16" r="9.5" />
+            <g fill="currentColor" stroke="none">
+              <circle cx="16" cy="10.5" r="2.1" />
+              <circle cx="20.8" cy="13.25" r="2.1" />
+              <circle cx="20.8" cy="18.75" r="2.1" />
+              <circle cx="16" cy="21.5" r="2.1" />
+              <circle cx="11.2" cy="18.75" r="2.1" />
+              <circle cx="11.2" cy="13.25" r="2.1" />
+            </g>
+          </svg>
+          <span data-copy="reloadHelp"></span>
+        </li>
+      </ul>
+      <div class="guide-actions">
+        <button id="allow-motion" data-copy="allowTilt"></button>
+        <button id="manual" data-copy="dragOnly"></button>
+      </div>
+    </dialog>
     <dialog id="menu" aria-labelledby="menu-heading">
       <div id="summary">
         <div class="game-title">

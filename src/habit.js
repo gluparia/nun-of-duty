@@ -42,6 +42,45 @@ function measure(sheet, frame, y) {
   return [(a + b) / 2, (b - a) / 2];
 }
 
+// A short torn edge stays attached to the collar below the collapsed head.
+// Vary the outline and shade the recessed center below the raised rim.
+function collarWound(zombie) {
+  const geo = new T.SphereGeometry(1, 26, 12);
+  const vertices = geo.attributes.position;
+  const colors = [];
+  const tint = new T.Color(zombie ? "#459a15" : "#9e0413");
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i),
+      y = vertices.getY(i),
+      z = vertices.getZ(i);
+    const a = Math.atan2(z, x);
+    const ridge =
+      Math.sin(5 * a) + 0.67 * Math.cos(9 * a) + 0.39 * Math.sin(13 * a);
+    const rim = smooth(y, 0, 0.54) * (1 - smooth(y, 0.64, 1));
+    const radius = 0.108 + 0.009 * ridge;
+    vertices.setXYZ(
+      i,
+      radius * x,
+      y * (y < 0 ? 0.115 : 0.058) + rim * (0.055 + 0.029 * ridge + 0.024 * x),
+      radius * z + 0.01,
+    );
+    const light = 0.32 + rim * (0.89 + 0.23 * ridge);
+    colors.push(tint.r * light, tint.g * light, tint.b * light);
+  }
+  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const wound = new T.Mesh(
+    geo,
+    new T.MeshPhongMaterial({
+      vertexColors: true,
+      specular: 0x603536,
+      shininess: 19,
+    }),
+  );
+  wound.visible = false;
+  return wound;
+}
+
 // Build one indexed skinned mesh with a continuous outer habit, a trailing
 // veil and shoes. Coordinates on the front preserve the original artwork.
 export function habit(sheet, frame, eyes, look) {
@@ -50,6 +89,9 @@ export function habit(sheet, frame, eyes, look) {
   const height = (sheet.height - top) * scale;
   const mid = (left + right) / 2;
   const rig = skeleton(height);
+  rig.wound = collarWound(!!eyes);
+  rig.wound.position.copy(rig.neck.position);
+  rig.spine.add(rig.wound);
   const positions = [],
     uv = [],
     skin = [],
@@ -98,6 +140,8 @@ export function habit(sheet, frame, eyes, look) {
     const span = measure(sheet, frame, y);
     profile.push(span ?? (i === 0 ? [mid, 1] : profile[i - 1]));
   }
+
+  rig.wound.position.x = (profile[14][0] - mid) * scale;
 
   // Ease isolated jumps in the outline at cuffs and shoulders.
   for (let j = 1; j < rows; j++)
@@ -289,6 +333,11 @@ export function animateHabit({ rig, mesh }, time, pose, flinch, zombie) {
     0.016 * breath + twitch + swing * 0.035,
   );
   rig.spine.scale.y = 1 + 0.01 * breath;
+  // Collapse the weighted head and veil into the collar as the body falls.
+  // Hide attached eye glows and restore both when the costume is reused.
+  rig.neck.scale.setScalar(pose.fatalHeadshot ? 0.001 : 1);
+  rig.neck.visible = !pose.fatalHeadshot;
+  rig.wound.visible = !!pose.fatalHeadshot;
   rig.neck.rotation.set(
     0.05 * Math.sin(time * 2.3) - flinch * 1.25 - run * 0.15,
     0.17 * Math.sin(time * 1.58 + 1.2),

@@ -5,7 +5,7 @@ import { setupScores } from "./scores.js";
 import { ui } from "./ui.js";
 import { magazine } from "./magazine.js";
 import { createAimTracker } from "./aim.js";
-import { startMotion } from "./motion.js";
+import { setupControls } from "./motion.js";
 import { report, cast, voices } from "./start.js";
 import { createRenderer } from "./renderer.ts";
 import { createLoop } from "./loop.ts";
@@ -13,6 +13,7 @@ import { manageLifecycle } from "./lifecycle.ts";
 import * as T from "three";
 import { journey, releaseTree } from "./journey";
 import { shadow } from "./yard";
+import { createBlood } from "./blood.js";
 import { round, step, pose, hit, reloadSeconds } from "./round";
 import { soft, rand } from "./model";
 const $ = (id) => document.getElementById(id);
@@ -34,13 +35,17 @@ let s = round(),
   timeout;
 const tracker = createAimTracker();
 const homeTip = $("home-tip");
-const paused = () => portrait() || homeTip.open || s.paused || document.hidden;
+const guide = $("guide");
+const paused = () =>
+  portrait() || homeTip.open || guide.open || s.paused || document.hidden;
 const blocked = () => paused() || s.travel;
 const players = new T.Group(),
   camera = new T.PerspectiveCamera(71, 1, 0.04, 125);
 camera.position.set(0, 1.65, 0);
 camera.rotation.order = "YXZ";
 const shade = shadow(players);
+const blood = createBlood(soft);
+players.add(blood.group);
 const { actor } = cast;
 cast.select(s.nun);
 players.add(actor, ...cast.lights);
@@ -141,6 +146,8 @@ function shoot() {
   if (contact) {
     const before = s.nun.remaining;
     const points = hit(s, contact.headshot);
+    if (before > s.nun.remaining)
+      blood.spray(contact.point, s.nun.zombie, s.fatalHeadshot);
     play(contact.headshot ? "critical" : "impact", 0.075);
     if (points || contact.headshot)
       reward(points, contact.headshot, before - s.nun.remaining);
@@ -186,6 +193,7 @@ menu.oncancel = (e) => {
 $("pause").onclick = pause;
 $("resume").onclick = resume;
 $("restart").onclick = () => {
+  blood.clear();
   places.restart();
   s = round();
   cast.select(s.nun);
@@ -231,7 +239,7 @@ function endDrag(e) {
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
   listen(canvas, event, endDrag);
 listen(window, "keydown", (e) => {
-  if (e.repeat || portrait() || homeTip.open) return;
+  if (e.repeat || portrait() || homeTip.open || guide.open) return;
   if (e.key === "Escape" && !s.paused) {
     e.preventDefault();
     pause();
@@ -269,15 +277,15 @@ function draw(dt) {
   const hearts = s.hearts,
     loading = s.reload > 0;
   const previous = s.nun,
-    place = s.place,
-    travel = s.travel;
+    place = s.place;
   step(s, dt);
-  if (!travel && s.travel) {
+  if (s.travel && !canvas.dataset.travel) {
     drag = null;
     aimX = yaw;
     aimY = pitch;
   }
   if (place !== s.place) {
+    blood.clear();
     pitch = yaw = aimX = aimY = kick = 0;
     tracker.reset();
   }
@@ -287,6 +295,7 @@ function draw(dt) {
     if (loading && !s.reload) play("latch");
     hud();
   } else if (loading) updateMagazine(s);
+  blood.update(dt);
   const pos = pose(s);
   cast.update(pos, clock, s.flinch, s.nun.zombie);
   shade.visible = pos.visible;
@@ -332,7 +341,13 @@ function cleanup() {
   releaseTree(players, new Set([soft, ...cast.textures]));
   view.dispose();
 }
-let initialized = false;
+const updateGuide = setupControls(
+  window,
+  guide,
+  controls.signal,
+  aimWithMotion,
+  message,
+);
 const updateHomeTip = createHomeTip(window, homeTip, controls.signal, orient);
 function orient() {
   const orientation = portrait() ? "portrait" : "landscape";
@@ -350,14 +365,7 @@ function orient() {
   // Toolbars can finish resizing after the orientation change. Never
   // interrupt a run or an in-progress gesture to display the tip.
   updateHomeTip(!s.running && !s.paused && !drag && !portrait());
-  if (!initialized && !portrait() && !homeTip.open) {
-    initialized = true;
-    message(
-      navigator.maxTouchPoints || "ontouchstart" in window ? ui.tap : ui.click,
-      4300,
-    );
-    startMotion(window, controls.signal, aimWithMotion, message);
-  }
+  updateGuide(!portrait() && !homeTip.open && !s.paused);
 }
 listen(window, "resize", orient);
 if (window.visualViewport) listen(window.visualViewport, "resize", orient);

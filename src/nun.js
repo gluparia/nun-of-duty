@@ -64,7 +64,11 @@ export async function loadCast() {
   function intersect(ray) {
     for (const contact of ray.intersectObject(active.mesh, false)) {
       if (active.opacity(contact) >= alphaCutoff)
-        return { distance: contact.distance, headshot: active.isHead(contact) };
+        return {
+          point: contact.point,
+          distance: contact.distance,
+          headshot: active.isHead(contact),
+        };
     }
     return null;
   }

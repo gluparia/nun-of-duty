@@ -12,7 +12,7 @@ import {
 import { court, walk, throughDoor } from "../src/walk.js";
 
 const random = () => 0.5;
-test("the first walk starts at 30 seconds with no kills or points", () => {
+test("at 30 seconds the final nun completes her retreat without a replacement", () => {
   assert.equal(sceneSeconds, 30);
   const lateZombie = () => 0.99;
   const s = round(lateZombie);
@@ -21,7 +21,16 @@ test("the first walk starts at 30 seconds with no kills or points", () => {
   s.running = true;
   for (let i = 0; i < 1799; i++) step(s, 1 / 60, lateZombie);
   assert.equal(s.travel, null);
+  const last = s.nun;
   step(s, 1 / 60, lateZombie);
+  assert.equal(s.travel, null);
+  assert.equal(s.sceneElapsed, sceneSeconds);
+  assert.equal(pose(s).visible, true);
+  step(s, last.entry + 4 - s.age - 0.01, lateZombie);
+  assert.equal(s.nun, last);
+  assert.equal(s.travel, null);
+  step(s, 0.01, lateZombie);
+  assert.equal(pose(s).visible, false);
   assert.equal(s.travel.destination, 1);
   assert.equal(s.score, 0);
 });
@@ -72,18 +81,69 @@ test("scores cannot start a walk and a final hit cannot delay it", () => {
   }
 });
 
-test("a charge at the cutoff or later cannot take a heart during the walk", () => {
+test("a late kill starts the walk immediately with the correct score and effect", () => {
+  const s = { ...round(random), running: true, sceneElapsed: 29.9 };
+  const last = s.nun;
+  step(s, 0.9);
+  assert.equal(s.travel, null);
+  assert.equal(s.nun, last);
+  assert.equal(hit(s, true), 138);
+  assert.equal(s.travel.destination, 1);
+  assert.ok(s.fatalHeadshot);
+  assert.equal(hit(s), 0);
+  step(s, travelSeconds, random);
+  assert.equal(s.place, 1);
+  assert.equal(s.score, 138);
+  assert.equal(s.sceneElapsed, 0);
+  assert.equal(s.fatalHeadshot, false);
+});
+
+test("a charging zombie can still be damaged and killed after 30 seconds", () => {
+  const s = { ...round(() => 0), running: true, sceneElapsed: 29.9 };
+  s.nun.remaining = 3;
+  step(s, 0.3);
+  assert.equal(
+    hit(s, true, () => 0),
+    0,
+  );
+  assert.equal(s.nun.remaining, 1);
+  assert.equal(s.fatalHeadshot, false);
+  assert.equal(s.travel, null);
+  s.paused = true;
+  step(s, 50);
+  assert.equal(s.age, 0.3);
+  s.paused = false;
+  step(s, 0.6);
+  assert.ok(hit(s) > 0);
+  assert.equal(s.fatalHeadshot, false);
+  assert.equal(s.travel.destination, 1);
+  assert.equal(s.hearts, 3);
+});
+
+test("contact before, at or after the cutoff costs one heart before walking", () => {
   for (const offset of [-0.01, 0, 0.01]) {
     const s = { ...round(() => 0), running: true, sceneElapsed: 29.9 };
     s.age = s.nun.charge - 0.1 - offset;
     const before = s.nun;
     step(s, 0.2);
     assert.equal(s.travel.destination, 1);
+    assert.ok(Math.abs(s.travel.elapsed - (0.1 - Math.max(0, offset))) < 1e-8);
     assert.equal(hit(s, true), 0);
     step(s, 3);
     assert.equal(s.nun, before);
-    assert.equal(s.hearts, offset < 0 ? 2 : 3);
+    assert.equal(s.hearts, 2);
   }
+});
+
+test("a last-heart contact after the cutoff ends the game in place", () => {
+  const s = { ...round(() => 0), running: true, sceneElapsed: 29.9, hearts: 1 };
+  step(s, 0.1);
+  assert.equal(s.travel, null);
+  step(s, s.nun.charge + travelSeconds);
+  assert.equal(s.hearts, 0);
+  assert.equal(s.running, false);
+  assert.equal(s.place, 0);
+  assert.equal(s.travel, null);
 });
 
 test("a zombie stays hidden if recovery ends exactly at the cutoff", () => {
@@ -119,6 +179,7 @@ test("the scene and walk pause separately, reload in transit and reset on restar
   assert.equal(s.sceneElapsed, 0);
   s.paused = false;
   s.sceneElapsed = 29.5;
+  s.age = 3.5;
   for (let i = 0; i < 30; i++) step(s, 1 / 60);
   assert.equal(s.travel.destination, 1);
   assert.equal(s.ammo, 0);

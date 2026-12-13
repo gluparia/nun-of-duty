@@ -44,9 +44,18 @@ export const labels = {
     headshot: "Headshot ×2",
     damage: (amount) => "Headshot · " + amount + " damage",
     aim: "Move your phone to aim",
-    tap: "Drag to aim · Tap anywhere to fire",
-    click: "Drag to aim · Click to fire",
-    tilt: "Tap anywhere to enable tilt",
+    howTo: "How to play",
+    tiltHelp:
+      "<b>Tilt to aim.</b> Allow access to your accelerometer when asked.",
+    noTilt: "<b>Tilt aiming</b> needs a device with an accelerometer.",
+    dragHelp: "<b>Drag to aim.</b> Playing without tilt can be harder.",
+    fireHelp: "<b>Tap anywhere to fire.</b>",
+    reloadHelp: "<b>Tap the cylinder to reload.</b>",
+    mouseHelp: "<b>Click or press Space to fire.</b>",
+    keyReloadHelp: "<b>Press R to reload.</b>",
+    allowTilt: "Enable tilt",
+    dragOnly: "Drag only",
+    play: "Play",
     motionError: "Couldn’t request motion access. Drag to aim.",
     blocked:
       "Motion access blocked. Check Safari’s site settings or drag to aim.",
@@ -102,9 +111,20 @@ export const labels = {
     headshot: "Colpo alla testa ×2",
     damage: (amount) => "Colpo alla testa · " + amount + " danni",
     aim: "Muovi il telefono per mirare",
-    tap: "Trascina per mirare · Tocca ovunque per sparare",
-    click: "Trascina per mirare · Fai clic per sparare",
-    tilt: "Tocca per attivare i controlli di movimento",
+    howTo: "Come si gioca",
+    tiltHelp:
+      "<b>Inclina per mirare.</b> Consenti l’accesso all’accelerometro.",
+    noTilt:
+      "<b>Per mirare inclinando il dispositivo</b> serve un accelerometro.",
+    dragHelp:
+      "<b>Trascina per mirare.</b> Senza sensore può essere più difficile.",
+    fireHelp: "<b>Tocca ovunque per sparare.</b>",
+    reloadHelp: "<b>Tocca il tamburo per ricaricare.</b>",
+    mouseHelp: "<b>Clic o Spazio per sparare.</b>",
+    keyReloadHelp: "<b>Premi R per ricaricare.</b>",
+    allowTilt: "Attiva movimento",
+    dragOnly: "Solo trascinamento",
+    play: "Gioca",
     motionError:
       "Impossibile richiedere l’accesso al movimento. Trascina per mirare.",
     blocked:

@@ -94,6 +94,8 @@ export function hit(s, headshot = false, random = Math.random) {
   const points = killPoints(s.age, headshot);
   s.score += points;
   s.fall = 0.001;
+  s.fatalHeadshot = headshot;
+  if (s.sceneElapsed === sceneSeconds) startWalk(s);
   return points;
 }
 
@@ -115,6 +117,7 @@ export function round(random = Math.random) {
     spot: 0,
     age: 0,
     fall: 0,
+    fatalHeadshot: false,
     recovery: 0,
   };
 }
@@ -124,6 +127,18 @@ function next(s, random) {
     (s.spot + 1 + Math.floor(random() * (spots.length - 1))) % spots.length;
   s.nun = appearance(random, s.nun, s.stage);
   s.flinch = s.age = s.fall = s.recovery = 0;
+  s.fatalHeadshot = false;
+}
+
+function startWalk(s) {
+  s.travel = { destination: (s.place + 1) % route.length, elapsed: 0 };
+}
+
+// Closing the spawn window never cuts off a live appearance. A normal nun
+// is gone once she retreats, before the gap that precedes the next spawn.
+function timeToExit(s) {
+  if (s.fall || s.recovery) return 0;
+  return s.nun.entry + (s.nun.zombie ? s.nun.charge : exposure) - s.age;
 }
 
 export function step(s, dt, random = Math.random) {
@@ -137,12 +152,15 @@ export function step(s, dt, random = Math.random) {
   // avoids an extra frame after sums such as 1800 × 1/60.
   while (dt > epsilon) {
     if (!s.travel) {
-      const left = sceneSeconds - s.sceneElapsed;
+      const left = Math.max(sceneSeconds - s.sceneElapsed, timeToExit(s));
       const leaving = dt + epsilon >= left;
-      s.sceneElapsed = leaving ? sceneSeconds : s.sceneElapsed + dt;
+      s.sceneElapsed =
+        s.sceneElapsed + dt + epsilon >= sceneSeconds
+          ? sceneSeconds
+          : s.sceneElapsed + dt;
       advanceNun(s, leaving ? left : dt, random, leaving);
       if (!leaving || !s.hearts) return;
-      s.travel = { destination: (s.place + 1) % route.length, elapsed: 0 };
+      startWalk(s);
       dt = Math.max(0, dt - left);
     }
     const remaining = travelSeconds - s.travel.elapsed;
@@ -175,8 +193,7 @@ function advanceNun(s, dt, random, leaving) {
   s.age += dt;
   const exposed = s.age - s.nun.entry;
   if (s.nun.zombie) {
-    // At the exact cutoff the walk takes priority over a contact.
-    if (leaving ? exposed > s.nun.charge + epsilon : exposed >= s.nun.charge) {
+    if (exposed + epsilon >= s.nun.charge) {
       s.hearts--;
       s.recovery = 0.85;
       if (!s.hearts) s.running = false;
@@ -195,12 +212,10 @@ export function pose(s) {
   const [start, end, z] = spots[s.spot];
   const { entry, zombie, charge } = s.nun;
   const exposed = s.age - entry;
-  // As the walk starts, let the last nun duck out of view or finish falling.
-  const exit = s.travel && !s.fall ? s.travel.elapsed / 0.48 : 0;
   const u = Math.max(
     0,
     Math.min(
-      1 - exit,
+      1,
       entry ? s.age / entry : 1,
       zombie ? 1 : (exposure - exposed) / 0.78,
     ),
@@ -233,6 +248,7 @@ export function pose(s) {
     run,
     gait,
     angle: -fall * fall * 1.65,
-    visible: !s.recovery && s.fall < 0.61 && u > 0,
+    fatalHeadshot: s.fatalHeadshot,
+    visible: (!s.travel || !!s.fall) && !s.recovery && s.fall < 0.61 && u > 0,
   };
 }

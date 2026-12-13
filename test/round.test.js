@@ -154,6 +154,7 @@ function onArrival(stage, roll) {
   s.place = (stage - 1) % route.length;
   s.stage = stage - 1;
   s.sceneElapsed = sceneSeconds - 1;
+  s.age = 3;
   step(s, 1);
   assert.equal(s.travel.destination, stage % route.length);
   step(s, travelSeconds, rolls(0.5, 0.3, roll));
@@ -189,6 +190,7 @@ test("a scene change shortens an existing long wait for a zombie", () => {
     running: true,
   };
   s.nun.untilZombie = 13;
+  s.age = 3;
   step(s, 1);
   step(s, travelSeconds, () => 0.5);
   assert.equal(s.nun.untilZombie, 8);

@@ -1036,3 +1036,122 @@ dialog button:focus-visible {
 #summary {
   min-width: 0;
 }
+
+#guide {
+  box-sizing: border-box;
+  width: min(536px, 92vw);
+  max-height: calc(100dvh - 12px - env(safe-area-inset-bottom));
+  padding: clamp(12px, 5dvh, 30px) clamp(16px, 4vw, 32px);
+  background: linear-gradient(155deg, #161d32fa, #0a0e1bf7 60%);
+  box-shadow:
+    inset 0 0 0 4px #0a0d1a,
+    inset 0 0 0 5px #efca832e,
+    0 20px 68px #02040dc9;
+}
+#guide-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font:
+    700 clamp(22px, 7.6dvh, 31px)/1.1 Cinzel,
+    serif;
+}
+#guide-title::before,
+#guide-title::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, #efca83ab);
+}
+#guide-title::after {
+  transform: rotate(180deg);
+}
+#guide-title img {
+  width: clamp(36px, 13dvh, 60px);
+  border-radius: 50%;
+}
+#guide-help {
+  display: grid;
+  gap: clamp(6px, 2.6dvh, 16px);
+  text-align: left;
+  margin: clamp(14px, 4dvh, 24px) 0;
+  padding: 0;
+  font-size: clamp(17px, 4.9dvh, 20px);
+  color: #d8ddec;
+  line-height: 1.22;
+}
+#guide-help li {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+#guide-help svg {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  color: var(--gold);
+}
+#guide-help b {
+  color: var(--gold);
+  font-weight: 600;
+}
+.guide-actions {
+  display: flex;
+  gap: 12px;
+}
+.guide-actions button {
+  flex: 1;
+  margin: 0;
+  min-height: 44px;
+  font-size: clamp(16px, 4.9dvh, 19px);
+  letter-spacing: 0.08em;
+}
+#allow-motion,
+#allow-motion[hidden] + #manual {
+  background: #9d1621;
+}
+#allow-motion:hover,
+#allow-motion[hidden] + #manual:hover {
+  background: #bd202a;
+}
+@media (max-height: 340px), (max-width: 540px) {
+  #guide {
+    width: min(600px, 94vw);
+    padding: 10px 17px;
+  }
+  #guide-help {
+    margin: 9px 0;
+    gap: 5px;
+    font-size: 16px;
+  }
+  #guide-help li {
+    gap: 9px;
+  }
+  #guide-help svg {
+    width: 23px;
+    height: 23px;
+  }
+  .guide-actions button {
+    font-size: 15px;
+    letter-spacing: 0.04em;
+  }
+}
+
+@media (max-height: 245px) {
+  #guide {
+    padding-block: 9px;
+  }
+  #guide-title img {
+    width: 30px;
+  }
+  #guide-help {
+    gap: 2px;
+    margin: 6px 0;
+    font-size: 15px;
+  }
+  #guide-help svg {
+    width: 20px;
+    height: 20px;
+  }
+}

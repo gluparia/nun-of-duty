@@ -8,9 +8,11 @@ Each appearance randomly selects one of the ten characters in the [roster](src/r
 
 The interface uses the first English or Italian entry in the browser’s language preferences when the page loads. It defaults to English. The title and the 30 spoken Latin lines stay the same in both languages.
 
+The HTML includes an English description and a [link preview](public/nun-of-duty.jpg) with the Charmer emblem over the cemetery. If the public domain changes, update the absolute Open Graph URLs in `index.html`.
+
 ## The route
 
-Each location gives you 30 seconds of active play. The first clock starts when you aim or fire. At 30 seconds, new nuns stop appearing and the walk to the next location starts, regardless of your score. The last nun ducks out of view or finishes falling. You cannot fire, aim or lose a heart during the walk.
+The first clock starts when you aim or fire. After 30 seconds, new nuns stop appearing. You can still aim, fire, reload and score until the last nun falls, retreats or reaches you. A zombie that reaches you still takes a heart. If you have hearts left, the walk starts as soon as the path is clear. You cannot fire, aim or lose a heart during the walk.
 
 | Stop | Location | Time of day |
 | --- | --- | --- |
@@ -38,12 +40,15 @@ The public board keeps up to 50 names, ranked by score. A new submission replace
 
 Each kill earns up to 100 points. The value drops quickly at first, then more slowly. A kill after one second earns 67 points, after two seconds 50, and after four seconds 33. The game rounds `100 / (1 + seconds / 2)` to the nearest integer. Each appearance starts its own count, including the move out of cover. The first character waits for your first input. Pausing freezes the action and the score calculation.
 
+A hit sprays red blood from an ordinary nun or green blood from a zombie. A fatal headshot produces a denser spray and leaves a small, torn remnant on the neck. The remnant moves with the body and matches the blood color. A zombie that survives a headshot keeps its head.
+
 The crosshair turns red over the body and gold over the head. Body hits deal one damage. Each headshot independently rolls 2 damage (60%), 3 damage (30%) or 4 damage (10%). A finishing headshot always doubles the rounded kill score, whatever the damage roll. Earlier headshots show their damage and earn no points.
 
 ## Controls
 
 - Play in landscape. Turning to portrait freezes the run and shows a rotation prompt. Turn back to resume. If the pause or game-over menu was open, it returns instead.
-- On iPhone or iPad, tap anywhere in the game and choose Allow if Safari asks for motion access. Safari requires a gesture for the permission request and can reject an automatic request without showing a prompt. Other browsers start tilt aiming when the game enters landscape, where supported.
+- The controls guide opens once per page load in landscape. Choose **Enable tilt** to aim by moving your phone. Allow access to the accelerometer if the browser asks. The game requests permission directly from that button.
+- Choose **Drag only** to play without motion access. This can make aiming harder. If you deny permission, you can still drag. Reload the page to choose again. On a desktop without motion controls, select **Play**.
 - Hold the phone comfortably as you grant access. Turn left or right like a camera and tip up or down. The scene moves under the centered crosshair and stays in place when you stop. Pause and resume to use a new hand position for the current view.
 - Drag on the scene to aim with a mouse or touchscreen. Tap or click anywhere on the playfield or press Space to fire at the centered crosshair. Releasing a drag won't fire.
 - Tap the cylinder beside the ammo counter or press R to reload early. The six indicators fill in sequence, and a final click signals that the 0.95-second reload is complete. Tap pause or press Escape to pause.
@@ -94,7 +99,7 @@ Install the Playwright browsers with `npx playwright install chromium firefox we
 
 Unit tests cover the first zombie and all nine opening gap lengths and every later target rate, all nine zombie hit counts, reloads, score decay, headshot damage, respawns, survival, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks portrait suspension, landscape resumption, firing, a headshot on a moving zombie, losing all three hearts, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips gameplay scenarios when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
 
-Score tests cover name replacement, ranking, retries, capacity, retention, validation, and the HTTP interface. Browser tests submit scores only to the local test server. Route tests check two complete circuits, the 30-second cutoff, pauses during a walk, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
+Score tests cover name replacement, ranking, retries, capacity, retention, validation, and the HTTP interface. Browser tests submit scores only to the local test server. Route tests check two complete circuits, the last encounter after the 30-second cutoff, pauses during a walk, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
 
 ## Commit privacy
 

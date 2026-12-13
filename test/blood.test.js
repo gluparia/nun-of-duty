@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Color, Matrix4, Vector3 } from "three";
+import { createBlood } from "../src/blood.js";
+
+test("hits spray from the impact, with more droplets on fatal headshots", () => {
+  const blood = createBlood(null);
+  const [drops, mist] = blood.group.children;
+  assert.equal(blood.group.visible, false);
+  const point = new Vector3(-1.2, 1.5, -6);
+  blood.spray(point, false, false);
+  blood.update(0);
+  const normalCount = drops.count;
+  assert.ok(normalCount > 0 && mist.geometry.drawRange.count > 0);
+  const matrix = new Matrix4();
+  const color = new Color();
+  for (let i = 0; i < normalCount; i++) {
+    drops.getColorAt(i, color);
+    assert.ok(color.r > color.g);
+    drops.getMatrixAt(i, matrix);
+    assert.ok(
+      new Vector3().setFromMatrixPosition(matrix).distanceTo(point) < 0.03,
+    );
+    assert.ok(new Vector3().setFromMatrixScale(matrix).x < 0.016);
+  }
+  blood.clear();
+  assert.equal(blood.group.visible, false);
+  blood.spray(point, true, true);
+  blood.update(0.1);
+  assert.ok(drops.count > normalCount * 3);
+  for (let i = 0; i < drops.count; i++) {
+    drops.getColorAt(i, color);
+    assert.ok(color.g > color.r);
+  }
+  drops.getMatrixAt(0, matrix);
+  assert.ok(
+    new Vector3().setFromMatrixPosition(matrix).distanceTo(point) > 0.035,
+  );
+  blood.update(0);
+  const paused = new Matrix4();
+  drops.getMatrixAt(0, paused);
+  assert.deepEqual(paused, matrix);
+  blood.update(1);
+  assert.equal(blood.group.visible, false);
+  assert.equal(drops.count, 0);
+  assert.equal(mist.geometry.drawRange.count, 0);
+});
+
+test("rapid hits reuse a bounded pool and clearing removes the old spray", () => {
+  const blood = createBlood(null);
+  const [drops] = blood.group.children;
+  const point = new Vector3(0, 1.8, -1.2);
+  for (let i = 0; i < 20; i++) {
+    blood.spray(point, true, false);
+    blood.update(0.02);
+    assert.ok(drops.count <= drops.instanceMatrix.count);
+  }
+  blood.clear();
+  blood.update(0.1);
+  assert.equal(drops.count, 0);
+});

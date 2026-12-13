@@ -1,0 +1,20 @@
+{
+  "name": "nun-of-duty",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2",
+    "vite": "^6.4.6"
+  }
+}

@@ -35,30 +35,6 @@ Unit tests cover turns across zero degrees, stationary readings, calibration and
 
 In [GitHub email settings](https://github.com/settings/emails), enable **Keep my email addresses private** and **Block command line pushes that expose my email**. Copy your account’s GitHub noreply address. In each new clone, set it with `git config --local user.email "YOUR_NOREPLY_ADDRESS"` and check both `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` before committing. Recheck the outgoing commits with `git log --format="%h %ae %ce" FETCH_HEAD..HEAD` after fetching GitHub main with `git fetch origin main`.
 
-If you have a clone from before the email cleanup, use a fresh clone. Transfer outstanding changes as patches without personal metadata. Merging the old history would restore the addresses.
+## Deployment
 
-## Publishing
-
-| Production setting | Value |
-| --- | --- |
-| Source | [gluparia/nun-of-duty](https://github.com/gluparia/nun-of-duty), branch `main` |
-| Existing ChatGPT Site | Nun of duty, project `appgprj_6b1e4e6795c08191bc78387ccd5f5dcb` |
-| Audience | Public, playable without signing in |
-| Game | https://nunofduty.giorgioluparia.com |
-| Default Sites URL | https://nun-of-duty.amiablemite2.chatgpt.site |
-| Hosting manifest | `.openai/hosting.json`, static directory `dist` |
-
-1. Verify that `git remote get-url origin` points to `gluparia/nun-of-duty`. Start from its current `main` branch and inspect the working tree. Follow [AGENTS.md](AGENTS.md). Install locked dependencies with `npm ci`, install the test browsers, and run `npm run check`. Inspect the screenshots for visual changes and report any unavailable tests.
-2. Commit and push to GitHub. Verify that `git rev-parse HEAD` equals the SHA returned by `git ls-remote origin refs/heads/main`. Build from that clean revision with `npm run build` if the check did not already build it.
-3. Use Sites `get_site` with the manifest project ID. Check that the ID matches the table, the audience is public and the custom hostname is attached. Resolve any mismatch before publishing. Reuse this Site for every release.
-4. Request a short-lived Sites source credential for the same project. Keep GitHub as `origin`. If the Sites branch can fast-forward, push the verified commit to its main branch. Otherwise follow [the separate Sites history procedure](#keeping-old-email-metadata-out-of-github) below. Check the remote SHA. Never force-push, store tokens in Git, or put credentials in the archive.
-5. Package the manifest and built files together with `tar -cf /tmp/nun-of-duty.tar .openai/hosting.json dist`. Call `save_site_version` with the project ID, matching full commit SHA and archive. Pass the saved version ID to `deploy_site_version` for the existing public audience. Track a pending deployment with `get_deployment_status`.
-6. Confirm success, the saved source SHA, public access and an active custom domain. Open the custom HTTPS address without signing in. Verify that the game loads and the controls respond. For rollback, revert the change on GitHub and repeat the checks and release steps.
-
-### Keeping old email metadata out of GitHub
-
-The private Sites source branch can still contain the pre-cleanup commits. If step 4 cannot fast-forward for this reason, never merge that branch back into GitHub. Check for independent changes first. In a detached worktree, create a Sites-only merge commit with the verified GitHub tree, the current Sites tip and the verified GitHub tip as parents. Verify that the tree IDs match, then push the merge only to Sites with a normal fast-forward push. Build and package that clean Sites checkout and use its full commit SHA in step 5. Keep the GitHub SHA in the merge message for traceability.
-
-### DNS
-
-Cloudflare hosts the `giorgioluparia.com` zone. The `nunofduty` CNAME points to `custom-domains.chatgpt.site` with proxying off. Preserve the verification TXT records. Routine releases reuse the mapping. If validation fails, compare the live records with the values returned by Sites for this hostname and refresh the custom domain status.
+The game runs on any static HTTPS host. See [Deploying the game](DEPLOYMENT.md) for build, upload and verification steps. No account credentials or environment variables are required to build it.

@@ -5,3 +5,9 @@ playwright-report/
 *.log
 .env*
 .DS_Store
+
+# Local hosting configuration and release archives
+/.openai/
+*.tar
+*.tar.gz
+*.tgz

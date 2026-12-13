@@ -31,6 +31,12 @@ Install the Playwright browsers with `npx playwright install chromium firefox we
 
 Unit tests cover turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks both orientations, firing, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips the gameplay scenario when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
 
+## Commit privacy
+
+In [GitHub email settings](https://github.com/settings/emails), enable **Keep my email addresses private** and **Block command line pushes that expose my email**. Copy your account’s GitHub noreply address. In each new clone, set it with `git config --local user.email "YOUR_NOREPLY_ADDRESS"` and check both `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` before committing. Recheck the outgoing commits with `git log --format="%h %ae %ce" FETCH_HEAD..HEAD` after fetching GitHub main with `git fetch origin main`.
+
+If you have a clone from before the email cleanup, use a fresh clone. Transfer outstanding changes as patches without personal metadata. Merging the old history would restore the addresses.
+
 ## Publishing
 
 | Production setting | Value |
@@ -48,6 +54,10 @@ Unit tests cover turns across zero degrees, stationary readings, calibration and
 4. Request a short-lived Sites source credential for the same project. Keep GitHub as `origin`. Push the verified commit to the Sites source repository's main branch using the Sites workflow or an authenticated Git push. Check the remote SHA. Never force-push, store tokens in Git, or put credentials in the archive.
 5. Package the manifest and built files together with `tar -cf /tmp/nun-of-duty.tar .openai/hosting.json dist`. Call `save_site_version` with the project ID, matching full commit SHA and archive. Pass the saved version ID to `deploy_site_version` for the existing public audience. Track a pending deployment with `get_deployment_status`.
 6. Confirm success, the saved source SHA, public access and an active custom domain. Open the custom HTTPS address without signing in. Verify that the game loads and the controls respond. For rollback, revert the change on GitHub and repeat the checks and release steps.
+
+### Keeping old email metadata out of GitHub
+
+The private Sites source branch can still contain the pre-cleanup commits. If step 4 cannot fast-forward for this reason, never merge that branch back into GitHub. Check for independent changes first. In a detached worktree, create a Sites-only merge commit with the verified GitHub tree, the current Sites tip and the verified GitHub tip as parents. Verify that the tree IDs match, then push the merge only to Sites with a normal fast-forward push. Build and package that clean Sites checkout and use its full commit SHA in step 5. Keep the GitHub SHA in the merge message for traceability.
 
 ### DNS
 

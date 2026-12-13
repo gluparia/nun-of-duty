@@ -1,6 +1,7 @@
 # Working on 3d-game
 
 - Start from the current GitHub branch and inspect local changes. GitHub is authoritative. Never develop against an independent Sites fork.
+- Before committing in a new checkout, check both Git identities as described in [Commit privacy](README.md#commit-privacy). Use the matching GitHub noreply address for your own commits. Keep pre-cleanup history, including the old Sites branch, out of GitHub.
 - Keep initialization, scene state, rendering, timing, input, configuration and lifecycle separate. Prefer small functions. Release Three.js resources and remove listeners on teardown.
 - Target current Safari, Chrome, Edge and Firefox where available. Give iOS and Android equal priority. Test portrait and landscape on phones, tablets and desktops. Keep input device independent.
 - Use elapsed seconds for animation. Preserve visibility suspension, context recovery and resolution limits.
@@ -8,7 +9,7 @@
 - Run relevant checks before committing and npm run check before every production deployment. Inspect screenshots for visual changes. Report unsupported tests explicitly. Emulation does not establish physical device support.
 - Run checks locally or on authorized self-hosted infrastructure. Never configure or use GitHub-hosted runners without explicit approval. Do not add paid CI or testing services.
 - Update README.md alongside changes and record significant architectural decisions and tradeoffs.
-- Keep hosting APIs out of game logic. Preserve a portable static build and relative URLs. Publish only verified GitHub commits and never commit credentials.
+- Keep hosting APIs out of game logic. Preserve a portable static build and relative URLs. Publish only trees verified against GitHub main and never commit credentials.
 
 ## Production target
 

@@ -17,8 +17,7 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: PerspectiveCam
     density = window.devicePixelRatio
     renderer.setDrawingBufferSize(width, height, resolution(width, height, density, quality))
     camera.aspect = width / height
-    camera.position.z = 7.8 / Math.min(1, camera.aspect)
-    camera.far = camera.position.z + 10
+    camera.fov = Math.min(79,54 / Math.min(camera.aspect / 0.95, 1))
     camera.updateProjectionMatrix()
   }
   const observer = new ResizeObserver(resize)

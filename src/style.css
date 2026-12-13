@@ -1,0 +1,438 @@
+@import "@fontsource/cinzel/latin-700.css";
+@import "@fontsource/barlow-condensed/latin-600.css";
+:root {
+  --gold: #efca83;
+  --ink: #080b15;
+  --inset: clamp(18px, 3.5vmin, 42px);
+  --small: 46px;
+  --fire: 116px;
+  color: #fff7e7;
+  background: var(--ink);
+  font:
+    600 18px "Barlow Condensed",
+    sans-serif;
+  user-select: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+canvas {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+canvas:active {
+  cursor: grabbing;
+}
+#shade,
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#shade {
+  background:
+    radial-gradient(
+      ellipse at center,
+      transparent 47%,
+      rgba(2, 4, 14, 0.53) 100%
+    ),
+    linear-gradient(#04071799, transparent 18%, transparent 72%, #020511b3);
+}
+#hud {
+  margin: max(env(safe-area-inset-top), var(--inset))
+    max(env(safe-area-inset-right), var(--inset))
+    max(env(safe-area-inset-bottom), var(--inset))
+    max(env(safe-area-inset-left), var(--inset));
+  text-shadow: 0 2px 5px black;
+}
+#points,
+#timer,
+nav,
+#mag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+svg {
+  width: 54%;
+  height: 54%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button {
+  color: #fff4d8;
+  background: #0e101eca;
+  border: 1px solid #dbbc7abe;
+  border-radius: 50%;
+  width: var(--small);
+  height: var(--small);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow:
+    0 3px 10px #0006,
+    inset 0 0 0 3px #040711a8;
+  pointer-events: auto;
+  touch-action: none;
+  font: inherit;
+}
+button:active {
+  transform: scale(0.94);
+}
+button:hover,
+#tilt[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+  background-color: #31283a;
+}
+nav {
+  right: 0;
+  gap: 12px;
+}
+.badge {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  position: relative;
+  color: var(--gold);
+}
+.badge:before,
+.badge:after {
+  content: "";
+  position: absolute;
+  border: 1px solid #dcb472;
+  inset: 6px;
+  transform: rotate(45deg);
+  background: #151624bb;
+  z-index: -1;
+}
+.badge:after {
+  inset: 10px;
+  border-color: #dcb47263;
+}
+.badge svg {
+  width: 70%;
+  height: 70%;
+  filter: drop-shadow(0 2px 2px black);
+}
+#points span {
+  font-size: 15px;
+  letter-spacing: 3px;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+strong {
+  display: block;
+  font:
+    700 31px/1.12 Cinzel,
+    serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+}
+#timer {
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 10px;
+  height: var(--small);
+}
+#timer svg {
+  width: 25px;
+  height: 25px;
+  color: var(--gold);
+}
+#timer:before,
+#timer:after {
+  content: "";
+  width: 55px;
+  height: 7px;
+  background:
+    linear-gradient(90deg, transparent, var(--gold)) left center/100% 1px
+      no-repeat,
+    linear-gradient(45deg, var(--gold), var(--gold)) right center/7px 7px
+      no-repeat;
+  clip-path: polygon(0 32%, 88% 32%, 94% 0, 100% 50%, 94% 100%, 88% 68%, 0 68%);
+}
+#timer:after {
+  transform: rotate(180deg);
+}
+#mag {
+  bottom: 12px;
+  gap: 19px;
+}
+#ammo {
+  display: flex;
+  gap: 6px;
+  filter: drop-shadow(0 2px 3px black);
+}
+i {
+  display: block;
+  width: 11px;
+  height: 32px;
+  background: linear-gradient(
+    90deg,
+    #bf813a,
+    #ffe8a1 30%,
+    #e8b966 67%,
+    #8e532c
+  );
+  clip-path: polygon(
+    50% 0,
+    71% 6%,
+    85% 15%,
+    85% 33%,
+    100% 38%,
+    100% 86%,
+    0 86%,
+    0 38%,
+    15% 33%,
+    15% 15%,
+    29% 6%,
+    50% 0,
+    50% 91%,
+    100% 91%,
+    100% 100%,
+    0 100%,
+    0 91%,
+    50% 91%
+  );
+}
+i.empty {
+  opacity: 0.26;
+  filter: grayscale(1);
+}
+.loading svg {
+  animation: spin 0.95s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+#fire {
+  position: absolute;
+  bottom: 9px;
+  right: 9px;
+  width: var(--fire);
+  height: var(--fire);
+  border: 2px solid var(--gold);
+  background: radial-gradient(
+    circle at 50% 34%,
+    #f04639,
+    #af101e 55%,
+    #650d18 76%
+  );
+  box-shadow:
+    0 0 0 5px #180f19c9,
+    0 0 0 6px #deb77d,
+    0 5px 22px 7px #0009,
+    inset 0 0 12px #380008;
+}
+#fire:after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #fff2bd82;
+  border-radius: 50%;
+}
+#fire:before {
+  content: "";
+  position: absolute;
+  inset: -11px;
+  background: conic-gradient(
+    from -2deg,
+    var(--gold) 4deg,
+    transparent 4deg 90deg,
+    var(--gold) 90deg 94deg,
+    transparent 94deg 180deg,
+    var(--gold) 180deg 184deg,
+    transparent 184deg 270deg,
+    var(--gold) 270deg 274deg,
+    transparent 274deg
+  );
+  mask: radial-gradient(circle, transparent 62%, black 63%);
+  border-radius: 50%;
+}
+#fire svg {
+  stroke-width: 2.6;
+  filter: drop-shadow(0 2px 2px #4d0019);
+}
+#reticle,
+#reward,
+#notice {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+#reticle svg {
+  width: 54px;
+  height: 54px;
+  display: block;
+  filter: drop-shadow(0 1px 2px #000);
+  color: white;
+}
+#reticle.lock svg {
+  color: #ff413a;
+}
+#reward {
+  opacity: 0;
+  font: 700 27px Cinzel;
+  color: var(--gold);
+}
+#notice {
+  top: 75%;
+  text-align: center;
+}
+dialog {
+  width: min(350px, 70vw);
+  background: #0b1020f7;
+  color: inherit;
+  text-align: center;
+  border: 1px solid var(--gold);
+  padding: 2rem;
+  box-shadow: 0 14px 55px #000c;
+}
+dialog::backdrop {
+  background: #08091691;
+  backdrop-filter: blur(4px);
+}
+dialog svg {
+  width: 46px;
+  height: 46px;
+  color: var(--gold);
+}
+dialog p {
+  line-height: 1.45;
+  color: #d5daeb;
+}
+h1 {
+  margin: 0.3em 0;
+  font: 700 30px Cinzel;
+}
+dialog button {
+  width: 100%;
+  border-radius: 3px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-top: 12px;
+}
+#resume {
+  background: #9d1621;
+}
+[hidden] {
+  display: none;
+}
+@media (max-width: 730px), (max-height: 560px) {
+  :root {
+    --small: 39px;
+    --fire: 88px;
+    --inset: 17px;
+  }
+  #points {
+    gap: 7px;
+  }
+  .badge {
+    width: 40px;
+    height: 40px;
+  }
+  .badge:after {
+    inset: 8px;
+  }
+  #points span {
+    font-size: 11px;
+    letter-spacing: 2px;
+  }
+  strong {
+    font-size: 21px;
+  }
+  #timer:before,
+  #timer:after {
+    display: none;
+  }
+  #timer,
+  nav {
+    gap: 6px;
+  }
+  #timer svg {
+    width: 19px;
+    height: 19px;
+  }
+  #ammo {
+    gap: 4px;
+  }
+  i {
+    height: 25px;
+    width: 9px;
+  }
+  #mag {
+    gap: 11px;
+    bottom: 4px;
+  }
+  #reticle svg {
+    width: 43px;
+    height: 43px;
+  }
+  dialog {
+    padding: 1rem;
+  }
+}
+@media (max-width: 520px) {
+  #tilt {
+    position: fixed;
+    right: var(--inset);
+    top: calc(max(env(safe-area-inset-top), var(--inset)) + 51px);
+  }
+  #timer {
+    left: 54%;
+  }
+}
+@media (max-width: 370px) {
+  .badge {
+    display: none;
+  }
+}
+#direction {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  border: 12px solid transparent;
+  border-left: 14px solid var(--gold);
+  filter: drop-shadow(0 2px 4px #000);
+}
+#direction.left {
+  right: auto;
+  left: 0;
+  transform: rotate(180deg);
+}
+
+.game-title {
+  color: var(--gold);
+  font:
+    700 1.05rem Cinzel,
+    serif;
+  letter-spacing: 0.08em;
+}
+canvas {
+  width: 100vw;
+  height: 100vh;
+}
+#error {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: var(--ink);
+  padding: 20vh 10vw;
+  text-align: center;
+}

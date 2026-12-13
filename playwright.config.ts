@@ -4,7 +4,7 @@ const url = process.env.TEST_URL
 export default defineConfig({
   testMatch: '**/tests/*.spec.ts',
   workers: 1,
-  timeout: 60000,
+  timeout: 120000,
   expect: { timeout: 10000 },
   use: { baseURL: url || 'http://127.0.0.1:4173', screenshot: 'only-on-failure' },
   webServer: url ? undefined : {

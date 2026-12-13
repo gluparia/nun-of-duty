@@ -1,27 +1,29 @@
 {
-  "name": "3d-game",
-  "version": "1.0.0",
+  "name": "nun-of-duty",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.ts",
     "dev": "vite",
     "build": "vite build --base=./",
     "preview": "vite preview",
-    "lint": "oxlint --deny-warnings src tests playwright.config.ts",
+    "test": "node --test",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:browser",
+    "lint": "oxlint --deny-warnings src tests test playwright.config.ts",
     "typecheck": "tsc --noEmit",
-    "test:browser": "playwright test",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:browser"
+    "test:browser": "playwright test"
   },
-  "type": "module",
-  "private": true,
   "dependencies": {
-    "three": "0.187.0"
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "three": "^0.180.0"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
-    "@types/node": "26.6.12",
-    "@types/three": "0.187.0",
-    "oxlint": "1.97.0",
-    "typescript": "7.0.2",
-    "vite": "8.4.2"
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.180.0",
+    "oxlint": "^1.97.0",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2",
+    "vite": "^6.4.6"
   }
 }

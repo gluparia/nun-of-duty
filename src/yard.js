@@ -16,7 +16,7 @@ import {
   soft,
   glow,
 } from "./model";
-import { chapel } from "./chapel";
+import { chapel, vault } from "./chapel";
 const iron = "#14192a",
   stone = "#687584",
   edge = "#87949b";
@@ -193,11 +193,10 @@ function ground(g) {
   }
   const pts = [],
     idx = [];
-  for (let i = 0; i < 5100; i++) {
-    const z = rand(-14, -1.15),
+  for (let i = 0; i < 6300; i++) {
+    const z = rand(-14, -0.3),
       x = rand(-11, 11);
-    if (Math.abs(x - path(z)) < rand(1.23, 1.94) || Math.abs(x) > -z * 1.36)
-      continue;
+    if (Math.abs(x - path(z)) < rand(1.23, 1.94)) continue;
     if (rand() < 0.14)
       ball(g, pick(["#414957", "#202b39"]), x, 0, z, 0.123, 0.079, 0.106, 5);
     let h = rand(0.05, 0.36);
@@ -214,6 +213,45 @@ function ground(g) {
     }
   }
   faces(g, "#366069", pts, idx).sways = true;
+}
+
+// Continue the foreground and the distant tree line around the camera.
+// Keep the additional geometry outside the playable corridor.
+function sides(g, scene, flames) {
+  fence(g, -8.6, -12.6, 18, -Math.PI / 2);
+  vault(g, -11.9, -6.6, 1.14);
+  vault(g, 10.6, -5.1, 0.92);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 64; i++) {
+      const x = side * rand(15, 31),
+        z = rand(-25, 6),
+        h = rand(4, 12);
+      const tree = group(g, x, 0, z);
+      for (let j = 0; j < 4; j++) {
+        const r = h * (0.19 - 0.03 * j);
+        tube(
+          tree,
+          pick(["#15223c", "#1d2b48", "#243451"]),
+          0,
+          h * (0.23 + 0.2 * j),
+          0,
+          r,
+          0,
+          h * 0.52,
+          6,
+        );
+      }
+    }
+    for (let i = 0; i < 12; i++) {
+      const x = side * rand(4.6, 7.3),
+        z = rand(-5.8, 0.6);
+      grave(g, x, z, rand(0.58, 1.04), i % 3);
+    }
+    tree(g, side * 7.9, -1.77, 1.05);
+    lamp(g, scene, flames, side * 6.14, -3.27, 2.74);
+    bouquet(g, side * 4.18, -2.68);
+    grave(g, side * 4.43, -2.87, 0.87, side > 0 ? 0 : 1);
+  }
 }
 export function yard(scene) {
   const g = group();
@@ -292,6 +330,7 @@ export function yard(scene) {
     lights.push(V(x, 0.11, z));
   }
   ground(g);
+  sides(g, scene, flames);
   // Irregular boughs break up the distant conifers.
   for (let i = 0; i < 92; i++) {
     const x = rand(-44, 44),

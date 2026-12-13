@@ -452,10 +452,6 @@ dialog button {
     serif;
   letter-spacing: 0.08em;
 }
-canvas {
-  width: 100vw;
-  height: 100vh;
-}
 #error {
   position: fixed;
   inset: 0;
@@ -463,4 +459,112 @@ canvas {
   background: var(--ink);
   padding: 20vh 10vw;
   text-align: center;
+}
+
+/* One box defines both the center of the view and the aiming point.
+   Browser toolbars may make the visible area shorter than 100vh. */
+#game {
+  position: fixed;
+  inset: 0;
+}
+#game canvas {
+  width: 100%;
+  height: 100%;
+}
+#reticle {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+#rotate {
+  display: none;
+}
+@media (orientation: portrait) {
+  #hud,
+  #reticle,
+  #damage {
+    display: none;
+  }
+  #rotate {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    padding: 18px;
+    background: linear-gradient(
+      180deg,
+      #03061740,
+      #060a1be0 37%,
+      #060a1be0 64%,
+      #04081670
+    );
+    text-shadow: 0 2px 6px #000;
+  }
+  #rotate .game-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 16px;
+    letter-spacing: 0.14em;
+  }
+  #rotate .game-title::before,
+  #rotate .game-title::after {
+    content: "";
+    width: 42px;
+    height: 1px;
+    background: linear-gradient(to right, transparent, var(--gold));
+  }
+  #rotate .game-title::after {
+    transform: rotate(180deg);
+  }
+  .turn {
+    width: clamp(94px, 30vw, 134px);
+    height: auto;
+    color: var(--gold);
+    margin: clamp(12px, 3vh, 28px) auto;
+    stroke-width: 2.6;
+  }
+  .phone {
+    transform-origin: center;
+    animation: rotate-phone 3.6s ease-in-out infinite;
+  }
+  #rotate h2 {
+    font:
+      700 clamp(20px, 6.7vw, 32px) Cinzel,
+      serif;
+    margin: 0;
+  }
+  #rotate p {
+    max-width: 16em;
+    margin: 8px 0 0;
+    color: #dcdff1;
+    text-wrap: balance;
+  }
+}
+@keyframes rotate-phone {
+  0%,
+  12% {
+    transform: rotate(-90deg);
+  }
+  42%,
+  86% {
+    transform: rotate(0);
+  }
+  100% {
+    transform: rotate(-90deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phone {
+    animation: none;
+  }
+}
+@media (orientation: landscape) and (min-width: 660px) {
+  #notice {
+    top: 87%;
+    max-width: min(38vw, 22rem);
+  }
 }

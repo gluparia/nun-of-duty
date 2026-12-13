@@ -1,4 +1,24 @@
 import { test, expect, type Page } from "@playwright/test";
+import { fieldOfView } from "../src/renderer.ts";
+
+function landscape(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  return { width: Math.max(width, height), height: Math.min(width, height) };
+}
+
+async function rotate(page: Page, toPortrait: boolean) {
+  const { width, height } = landscape(page);
+  await page.setViewportSize(
+    toPortrait ? { width: height, height: width } : { width, height },
+  );
+  await expect(page.locator("#rotate")).toBeVisible({ visible: toPortrait });
+  await expect(page.locator("#reticle")).toBeVisible({ visible: !toPortrait });
+  await expect(page.locator("canvas")).toHaveAttribute(
+    "data-orientation",
+    toPortrait ? "portrait" : "landscape",
+  );
+  await page.clock.fastForward(100);
+}
 
 async function freezeClock(page: Page) {
   // Draw each orientation at a known simulation time. On software WebGL,
@@ -8,7 +28,7 @@ async function freezeClock(page: Page) {
   await page.clock.pauseAt(new Date(now.getTime() + 1000));
 }
 
-test("Nun of duty fills both orientations, fires, pauses and restores WebGL", async ({
+test("portrait pauses play and landscape fills the viewport and restores WebGL", async ({
   page,
 }, info) => {
   await freezeClock(page);
@@ -26,12 +46,8 @@ test("Nun of duty fills both orientations, fires, pauses and restores WebGL", as
   await expect(canvas).toHaveAttribute("data-engine", /three/i, {
     timeout: 30000,
   });
-  const { width, height } = page.viewportSize()!;
-  for (const size of [
-    { width, height },
-    { width: height, height: width },
-  ]) {
-    await page.setViewportSize(size);
+  for (const portrait of [true, false]) {
+    await rotate(page, portrait);
     await expect
       .poll(() =>
         canvas.evaluate((el: HTMLCanvasElement) =>
@@ -39,9 +55,17 @@ test("Nun of duty fills both orientations, fires, pauses and restores WebGL", as
         ),
       )
       .toBeLessThan(0.02);
-    await page.clock.fastForward(160);
+    if (portrait) {
+      await expect(page.locator("#rotate")).toContainText("Turn to landscape");
+      await page.keyboard.press("Space");
+      await page.mouse.click(80, 130);
+      await expect(page.locator("#ammo .empty")).toHaveCount(0);
+    } else {
+      const box = await canvas.boundingBox();
+      expect(box).toEqual({ x: 0, y: 0, ...landscape(page) });
+    }
     await page.screenshot({
-      path: info.outputPath(size.width + ".png"),
+      path: info.outputPath(page.viewportSize()!.width + ".png"),
       scale: "css",
     });
   }
@@ -73,6 +97,10 @@ test("Nun of duty fills both orientations, fires, pauses and restores WebGL", as
     Reflect.deleteProperty(document, "hidden");
     document.dispatchEvent(new Event("visibilitychange"));
   });
+  await rotate(page, true);
+  await expect(page.locator("#menu")).toBeHidden();
+  await rotate(page, false);
+  await expect(page.getByRole("dialog")).toContainText("Paused");
   await page.locator("#restart").click();
   await expect(page.locator("#ammo .empty")).toHaveCount(0);
   const ext = await canvas.evaluateHandle((c: HTMLCanvasElement) =>
@@ -101,6 +129,7 @@ test("motion starts on the first tap on iOS and on load where supported", async 
   browserName,
 }, info) => {
   await freezeClock(page);
+  await page.setViewportSize(landscape(page));
   const appleTouch = ["ios", "tablet"].includes(info.project.name);
   const gestureRequired = browserName === "webkit";
   await page.addInitScript(
@@ -228,6 +257,8 @@ test("a headshot stops a charge and three contacts end a run", async ({
   page,
 }, info) => {
   await freezeClock(page);
+  test.setTimeout(240000);
+  await page.setViewportSize(landscape(page));
   await page.addInitScript(() => {
     const random = Math.random;
     Math.random = () => random() * 0.04;
@@ -246,7 +277,7 @@ test("a headshot stops a charge and three contacts end a run", async ({
   );
   const hearts = page.locator("#hearts svg:not(.empty)");
   const { width, height } = page.viewportSize()!;
-  const fov = Math.min(91, 71 / Math.min(width / height / 0.95, 1));
+  const fov = fieldOfView(width / height);
   const pixels = (height * 180) / (Math.PI * fov);
   await page.clock.fastForward(100);
   await expect(hearts).toHaveCount(3);
@@ -254,6 +285,9 @@ test("a headshot stops a charge and three contacts end a run", async ({
   // Track the opening Baker's head through the start of her charge.
   await page.mouse.move(width / 2, height / 2);
   await page.mouse.down();
+  await page.mouse.move(width / 2 + 0.15 * pixels, height / 2 - 0.09 * pixels);
+  await page.clock.fastForward(100);
+  await expect(page.locator("#reticle")).not.toHaveClass(/lock/);
   await page.mouse.move(width / 2 + 0.15 * pixels, height / 2 + 0.024 * pixels);
   await page.mouse.up();
   await page.clock.fastForward(200);
@@ -266,12 +300,22 @@ test("a headshot stops a charge and three contacts end a run", async ({
   await page.clock.fastForward(1200);
   for (const remaining of [2, 1, 0]) {
     await expect(hearts).toHaveCount(remaining + 1);
+    // The seeded schedule rolls the minimum interval between zombies.
+    for (let i = 0; i < 11; i++) await page.clock.fastForward(6000);
     if (remaining === 2) {
       await page.clock.fastForward(3240);
+      await expect(page.locator("#health")).toHaveText("2 / 2");
       await page.screenshot({
         path: info.outputPath("charge.png"),
         scale: "css",
       });
+      await rotate(page, true);
+      await page.clock.fastForward(30000);
+      await page.keyboard.press("Space");
+      await rotate(page, false);
+      await expect(hearts).toHaveCount(3);
+      await expect(page.locator("#health")).toBeVisible();
+      await expect(page.locator("#ammo .empty")).toHaveCount(1);
       await page.clock.fastForward(850);
     } else {
       await page.clock.fastForward(4100);

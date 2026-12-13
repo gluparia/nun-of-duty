@@ -1,12 +1,13 @@
 import type { createLoop } from './loop.ts'
 
 export function manageLifecycle(canvas: HTMLCanvasElement, loop: ReturnType<typeof createLoop>,
-  resize: () => void, release: () => void, message: (text: string) => void) {
+  resize: () => void, release: () => void, message: (text: string) => void,
+  portrait: () => boolean) {
   const controller = new AbortController()
   const options = { signal: controller.signal }
   let lost = false
   function sync() {
-    if (lost || document.hidden) loop.stop()
+    if (lost || document.hidden || portrait()) loop.stop()
     else loop.start()
   }
   function dispose() {
@@ -15,6 +16,7 @@ export function manageLifecycle(canvas: HTMLCanvasElement, loop: ReturnType<type
     release()
   }
   document.addEventListener('visibilitychange', sync, options)
+  window.addEventListener('resize', sync, options)
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault()
     lost = true

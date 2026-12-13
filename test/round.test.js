@@ -18,10 +18,13 @@ test("the game waits for input, pauses and runs indefinitely without damage", ()
   hit(state, true);
   assert.deepEqual(state, frozen);
   state.paused = false;
-  for (let i = 0; i < 3600; i++) step(state, 1, () => 0.5);
+  for (let i = 0; i < 3600; i++) {
+    step(state, 1, () => 0.5);
+    if (state.nun.zombie && pose(state).visible) hit(state, true);
+  }
   assert.equal(state.running, true);
   assert.equal(state.hearts, 3);
-  assert.equal(state.score, 0);
+  assert.ok(state.score > 0);
   assert.equal("time" in state, false);
 });
 
@@ -67,20 +70,42 @@ function rolls(...values) {
   };
 }
 
-test("each look can roll either side of the 5% zombie threshold", () => {
+test("each look can appear as an ordinary nun or a zombie", () => {
   assert.equal(new Set(looks).size, 10);
   for (let i = 0; i < 10; i++) {
     const look = (i + 0.5) / 10;
-    const standard = round(rolls(look, 0.05));
+    const standard = round(rolls(look, 0.2));
     assert.equal(standard.nun.look, looks[i]);
     assert.equal(standard.nun.zombie, false);
     hit(standard);
     assert.equal(standard.score, 100);
-    const zombie = round(rolls(look, 0.04999, 0));
+    const zombie = round(rolls(look, 0.19999, 0));
     assert.equal(zombie.nun.look, looks[i]);
     assert.equal(zombie.nun.zombie, true);
     assert.equal(zombie.nun.remaining, 2);
   }
+});
+
+test("zombies appear by the fifth spawn and at intervals averaging 20 thereafter", () => {
+  const state = { ...round(() => 0.999), running: true };
+  for (let i = 0; i < 4; i++) {
+    assert.equal(state.nun.zombie, false);
+    step(state, 6, () => 0.999);
+  }
+  assert.equal(state.nun.zombie, true);
+  let total = 0;
+  for (let gap = 12; gap <= 28; gap++) {
+    step(state, 1);
+    for (let i = 0; i < 5; i++) hit(state, true);
+    step(state, 1.2, rolls(0, 0.4, (gap - 12 + 0.5) / 17));
+    for (let i = 1; i < gap; i++) {
+      assert.equal(state.nun.zombie, false);
+      step(state, 6, () => 0.5);
+    }
+    assert.equal(state.nun.zombie, true);
+    total += gap;
+  }
+  assert.equal(total / 17, 20);
 });
 
 test("zombies can need every hit count from two through ten", () => {
@@ -113,9 +138,9 @@ test("a tough zombie survives a reload, scores once, then rerolls on respawn", (
   assert.equal(state.nun.look, looks[8]);
   assert.equal(state.nun.remaining, 1);
   assert.equal(state.nun.zombie, false);
-  step(state, 6, rolls(0, 0.21, 0, 0.55));
+  step(state, 6, rolls(0, 0.21));
   assert.equal(state.nun.look, looks[2]);
-  assert.equal(state.nun.remaining, 6);
+  assert.equal(state.nun.remaining, 1);
 });
 
 test("each appearance starts a fresh score curve with diminishing losses", () => {
@@ -143,7 +168,8 @@ test("headshots do two damage, doubling points only on the finishing hit", () =>
   step(state, 1);
   assert.equal(hit(state), 50);
   assert.equal(state.score, 50);
-  step(state, 1.2, rolls(0, 0, 0, 0.2));
+  step(state, 1.2, () => 0);
+  for (let i = 0; i < 11; i++) step(state, 6, () => 0.2);
   step(state, 1);
   hit(state, true);
   assert.equal(hit(state, true), 134);
@@ -178,7 +204,10 @@ test("contact costs exactly one heart, then the third contact ends the game", ()
     assert.equal(state.score, 0);
     step(state, 0.3);
     assert.equal(state.hearts, hearts);
-    if (hearts) step(state, 0.6, () => 0);
+    if (hearts) {
+      step(state, 0.6, () => 0);
+      for (let i = 0; i < 11; i++) step(state, 6, () => 0);
+    }
   }
   assert.equal(state.running, false);
   const end = structuredClone(state);

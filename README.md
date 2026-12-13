@@ -4,7 +4,7 @@
 
 Survive the moonlit churchyard with three hearts and no time limit. Play starts when you aim or fire. Ordinary nuns retreat if you miss them. Red-eyed zombies charge toward you. Every zombie that reaches you takes one heart, and the run ends when you lose the last one.
 
-Each appearance randomly selects one of the ten characters in the [roster](src/roster.js). Each has an independent 5% chance of becoming a zombie. Ordinary nuns take one hit. Zombies start with 2–10 hit points, shown above their heads. Tougher zombies give you more time to stop them. The six-shot magazine reloads automatically when empty, and reloading preserves damage.
+Each appearance randomly selects one of the ten characters in the [roster](src/roster.js). The first zombie appears at a random position among the first five nuns. Later zombies arrive 12–28 appearances apart, averaging one per 20 over long runs. This limits long stretches without a charge. Any look can become a zombie. Ordinary nuns take one hit. Zombies start with 2–10 hit points, shown above their heads. Tougher zombies give you more time to stop them. The six-shot magazine reloads automatically when empty, and reloading preserves damage.
 
 ## Scoring
 
@@ -14,10 +14,13 @@ The crosshair turns red over the body and gold over the head. Every headshot dea
 
 ## Controls
 
-- On iPhone or iPad, tap anywhere in the game and choose Allow if Safari asks for motion access. Safari requires a gesture for the permission request and can reject an automatic request without showing a prompt. Other browsers start tilt aiming on load when supported.
+- Play in landscape. Turning to portrait freezes the run and shows a rotation prompt. Turn back to resume. If the pause or game-over menu was open, it returns instead.
+- On iPhone or iPad, tap anywhere in the game and choose Allow if Safari asks for motion access. Safari requires a gesture for the permission request and can reject an automatic request without showing a prompt. Other browsers start tilt aiming when the game enters landscape, where supported.
 - Hold the phone comfortably as you grant access. Turn left or right like a camera and tip up or down. The scene moves under the centered crosshair and stays in place when you stop. Pause and resume to use a new hand position for the current view.
 - Drag on the scene to aim with a mouse or touchscreen. Tap or click anywhere on the playfield or press Space to fire at the centered crosshair. Releasing a drag won't fire.
 - Tap the circular arrow or press R to reload early. Tap pause or press Escape to pause.
+
+In Safari on iPhone or iPad, choose **Share → Add to Home Screen** to save the game with the Charmer icon.
 
 ## Local development
 
@@ -29,9 +32,11 @@ Use Node 24 LTS and npm 11. From this checkout, run `npm ci` then `npm run dev`.
 
 The TypeScript renderer, animation loop and lifecycle modules manage pixel density, elapsed time, visibility, WebGL recovery and teardown. The JavaScript game modules build the scene and map motion and pointer events to the camera. The round simulation is independent of the renderer. The HUD and pause menu use HTML so that touch controls size independently of the drawing buffer.
 
-Motion aiming uses the direction of the rear camera derived from device orientation. Heading and elevation are relative to the initial pose. Tracking the camera direction lets portrait and landscape share the same controls. When starting nearly flat, the screen's top edge supplies a stable direction instead. If the browser supplies only gravity, lean sideways to aim horizontally. Gravity alone cannot measure turning left or right. Once a valid orientation arrives, gravity readings no longer affect aim.
+Motion aiming uses the direction of the rear camera derived from device orientation. Heading and elevation are relative to the initial pose. Returning to landscape recalibrates the tracker at the current view. When starting nearly flat, the screen's top edge supplies a stable direction instead. If the browser supplies only gravity, lean sideways to aim horizontally. Gravity alone cannot measure turning left or right. Once a valid orientation arrives, gravity readings no longer affect aim.
 
-A wide-angle camera frames the chapel, mountains and churchyard. The yard stores moonlight and firelight separately in the vertex data, so a single shader can vary light across the stones and grass as the lanterns flicker. This trades some vertex memory for fewer draw calls. Bat wings, mist, swaying grass and character movement use elapsed time.
+The canvas and crosshair share the same fixed viewport, so mobile browser toolbars cannot offset the aim point. Shots use the last rendered crosshair result. The hit test interpolates the costume opacity over each triangle and checks deeper surfaces through transparent cutouts.
+
+The landscape camera narrows the vertical field of view on wide phones to limit distortion. Trees, vaults, lamps, graves and grass extend around both sides of the churchyard. The yard stores moonlight and firelight separately in the vertex data, so a single shader can vary light across the stones and grass as the lanterns flicker. This trades some vertex memory for fewer draw calls. Bat wings, mist, swaying grass and character movement use elapsed time.
 
 Zombies emerge from cover and accelerate down the open path. Their progress drives the forward lean, stride, bouncing steps and flowing veil. On contact, the zombie disappears during a short recovery period to prevent repeated damage. A killing hit stops the approach immediately. The game checks the impact's texture coordinates on the moving mesh against the head region for that character, excluding the separate trailing veil.
 
@@ -41,7 +46,7 @@ The [cast artwork](src/cast) includes the Baker, Elder, Grin, Charmer, Mother Su
 
 Install the Playwright browsers with `npx playwright install chromium firefox webkit`. On Linux, install the corresponding system libraries. Run `npm run check` for lint, TypeScript checks, simulation and resolution tests, production build and browser tests. Run locally or on authorized self-hosted infrastructure.
 
-Unit tests cover the zombie probability boundary, all nine zombie hit counts, reloads, score decay, headshot damage, respawns, survival, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks both orientations, firing, a headshot on a moving zombie, losing all three hearts, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips gameplay scenarios when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
+Unit tests cover the first zombie and all 17 possible later spawn intervals, all nine zombie hit counts, reloads, score decay, headshot damage, respawns, survival, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks portrait suspension, landscape resumption, firing, a headshot on a moving zombie, losing all three hearts, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips gameplay scenarios when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
 
 ## Commit privacy
 

@@ -13,15 +13,30 @@ const spots = [
 const exposure = 4;
 const reach = 0.87;
 
-function appearance(random, entry = 0.85) {
+function appearance(random, previous) {
   const look = looks[Math.floor(random() * looks.length)];
-  const zombie = random() < 0.05;
+  // Guarantee an early encounter. Later gaps are uniformly 12–28
+  // appearances apart, averaging one zombie per 20 appearances.
+  const entry = previous ? 0.85 : 0;
+  let untilZombie;
+  if (!previous) untilZombie = Math.floor(random() * 5);
+  else if (previous.zombie) untilZombie = 11 + Math.floor(random() * 17);
+  else untilZombie = previous.untilZombie - 1;
+  const zombie = untilZombie === 0;
   const maxHits = zombie ? 2 + Math.floor(random() * 9) : 1;
   // Tougher zombies leave time for more taps and, if needed, a reload.
   const charge = zombie
     ? 3.15 + 0.32 * (maxHits - 2) + (maxHits > 6 ? 0.95 : 0)
     : 0;
-  return { look, zombie, maxHits, remaining: maxHits, entry, charge };
+  return {
+    look,
+    zombie,
+    maxHits,
+    remaining: maxHits,
+    entry,
+    charge,
+    untilZombie,
+  };
 }
 
 export function killPoints(seconds, headshot) {
@@ -51,7 +66,7 @@ export function round(random = Math.random) {
     running: false,
     paused: false,
     // The opening character is already out when the player takes control.
-    nun: appearance(random, 0),
+    nun: appearance(random),
     flinch: 0,
     spot: 0,
     age: 0,
@@ -63,7 +78,7 @@ export function round(random = Math.random) {
 function next(s, random) {
   s.spot =
     (s.spot + 1 + Math.floor(random() * (spots.length - 1))) % spots.length;
-  s.nun = appearance(random);
+  s.nun = appearance(random, s.nun);
   s.flinch = s.age = s.fall = s.recovery = 0;
 }
 

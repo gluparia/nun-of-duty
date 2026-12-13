@@ -36,9 +36,9 @@ function measure(sheet, frame, y) {
   const row = Math.floor(y) * sheet.width;
   let a = lower ? lowerL : l,
     b = (lower ? lowerR : r) - 1;
-  while (a < b && !sheet.mask[row + a]) a++;
+  while (a < b && sheet.mask[row + a] < alphaCutoff * 255) a++;
   if (a === b) return null;
-  while (b > a && !sheet.mask[row + b]) b--;
+  while (b > a && sheet.mask[row + b] < alphaCutoff * 255) b--;
   return [(a + b) / 2, (b - a) / 2];
 }
 
@@ -252,7 +252,30 @@ export function habit(sheet, frame, eyes, look) {
         0.195,
       ]);
     }
-  return { mesh, rig, sheet, sockets, top: height, isHead };
+  // Match the shader's interpolation across all three vertices. A cutout
+  // in a sleeve can reveal another piece of the costume behind it.
+  function opacity({ face, barycoord, uv }) {
+    const ink =
+      print[face.a] * barycoord.x +
+      print[face.b] * barycoord.y +
+      print[face.c] * barycoord.z;
+    if (!ink) return 1;
+    const { width, height, mask } = sheet;
+    const u = T.MathUtils.clamp(uv.x * width - 0.5, 0, width - 1);
+    const v = T.MathUtils.clamp((1 - uv.y) * height - 0.5, 0, height - 1);
+    const x = Math.floor(u),
+      y = Math.floor(v);
+    const row = (i) =>
+      T.MathUtils.lerp(
+        mask[i * width + x],
+        mask[i * width + Math.min(width - 1, x + 1)],
+        u - x,
+      );
+    const alpha =
+      T.MathUtils.lerp(row(y), row(Math.min(height - 1, y + 1)), v - y) / 255;
+    return T.MathUtils.lerp(1, alpha, ink);
+  }
+  return { mesh, rig, sockets, top: height, isHead, opacity };
 }
 
 export function animateHabit({ rig, mesh }, time, pose, flinch, zombie) {

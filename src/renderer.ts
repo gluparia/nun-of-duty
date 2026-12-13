@@ -7,7 +7,14 @@ export function resolution(width: number, height: number, dpr: number, quality: 
   return Math.min(limit, Math.max(0.875, limit * quality))
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, camera: PerspectiveCamera) {
+export function fieldOfView(aspect: number) {
+  // Keep the original framing on tablets, limiting horizontal stretch
+  // on wide phones while leaving room above the moon and below the path.
+  const vertical = 2 * Math.atan(Math.tan(52 * Math.PI / 180) / aspect)
+  return Math.max(56, Math.min(71, vertical * 180 / Math.PI))
+}
+
+export function createRenderer(canvas: HTMLCanvasElement, camera: PerspectiveCamera, onResize: () => void) {
   const context = canvas.getContext('webgl2', { antialias: true, alpha: false })
   if (!context) return null
   const renderer = new WebGLRenderer({ canvas, context })
@@ -19,10 +26,13 @@ export function createRenderer(canvas: HTMLCanvasElement, camera: PerspectiveCam
     density = window.devicePixelRatio
     renderer.setDrawingBufferSize(width, height, resolution(width, height, density, quality))
     camera.aspect = width / height
-    camera.fov = Math.min(91, 71 / Math.min(camera.aspect / 0.95, 1))
+    camera.fov = fieldOfView(camera.aspect)
     camera.updateProjectionMatrix()
   }
-  const observer = new ResizeObserver(resize)
+  const observer = new ResizeObserver(() => {
+    resize()
+    onResize()
+  })
   observer.observe(canvas)
   resize()
   return {

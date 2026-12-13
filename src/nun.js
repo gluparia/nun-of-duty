@@ -21,8 +21,7 @@ async function loadSheet(url) {
   ctx.drawImage(map.image, 0, 0);
   const pixels = ctx.getImageData(0, 0, width, height).data;
   const mask = new Uint8Array(width * height);
-  for (let i = 0; i < mask.length; i++)
-    mask[i] = pixels[4 * i + 3] >= alphaCutoff * 255;
+  for (let i = 0; i < mask.length; i++) mask[i] = pixels[4 * i + 3];
   canvas.width = canvas.height = 0;
   return { map, width, height, mask };
 }
@@ -63,16 +62,11 @@ export async function loadCast() {
   }
 
   function intersect(ray) {
-    const { mesh, sheet } = active;
-    const contact = ray.intersectObject(mesh, false)[0];
-    if (!contact) return null;
-    const { printWeight } = mesh.geometry.attributes;
-    if (printWeight.getX(contact.face.a) >= 0.5) {
-      const x = Math.floor(contact.uv.x * sheet.width);
-      const y = Math.floor((1 - contact.uv.y) * sheet.height);
-      if (!sheet.mask[y * sheet.width + x]) return null;
+    for (const contact of ray.intersectObject(active.mesh, false)) {
+      if (active.opacity(contact) >= alphaCutoff)
+        return { distance: contact.distance, headshot: active.isHead(contact) };
     }
-    return { distance: contact.distance, headshot: active.isHead(contact) };
+    return null;
   }
 
   function update(pos, clock, flinch, zombie) {

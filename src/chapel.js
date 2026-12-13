@@ -51,6 +51,39 @@ function pinnacle(g, x, y, z, r, h) {
   tube(g, slate, x, y + h * 0.78, z, r * 0.83, 0, h * 0.47, 4).rotation.y =
     0.785;
 }
+
+// Small family vaults face inward from beyond the side railings.
+export function vault(root, x, z, scale) {
+  const g = group(root, x, 0, z, Math.atan2(-x, -z));
+  g.scale.setScalar(scale);
+  box(g, wall, 0, 1.52, -1.1, 3.85, 3.04, 2.2);
+  for (const y of [0.19, 0.4, 2.78, 3.06])
+    box(g, trim, 0, y, -1.1, 4.12, 0.16, 2.53);
+  faces(
+    g,
+    wall,
+    [
+      [-2, 3, 0.02],
+      [2, 3, 0.02],
+      [0, 4.35, 0.02],
+    ],
+    [0, 1, 2],
+  );
+  for (const side of [-1, 1]) {
+    box(g, slate, side * 1.03, 3.72, -1.1, 2.65, 0.18, 2.84).rotation.z =
+      -side * 0.59;
+    box(g, trim, side * 1.03, 3.72, 0.34, 2.65, 0.13, 0.12).rotation.z =
+      -side * 0.59;
+    box(g, wall, side * 1.78, 1.6, 0.15, 0.38, 3.1, 0.48);
+    pinnacle(g, side * 1.78, 3.1, 0.15, 0.32, 1.23);
+    arch(g, side * 1.04, 1.1, 0.03, 0.36, 1.42);
+  }
+  arch(g, 0, 0.38, 0.1, 1.02, 2.35, true);
+  tube(g, trim, 0, 3.39, 0.1, 0.3, 0.3, 0.1, 16).rotation.x = Math.PI / 2;
+  tube(g, fire, 0, 3.39, 0.18, 0.22, 0.22, 0.1, 16).rotation.x = Math.PI / 2;
+  cross(g, slate, 0, 3.34, 0.25, 0.6, 0.44);
+  cross(g, trim, 0, 4.77, -0.24, 1.13);
+}
 export function chapel(root) {
   const g = group(root, -7.25, 0, -19.6, 0.32);
   box(g, wall, 0, 2.85, -5, 8, 5.7, 10);

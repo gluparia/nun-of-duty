@@ -7,7 +7,7 @@ test("a costume builds a full-depth character with normalized joint weights", ()
   const sheet = {
     width: 120,
     height: 300,
-    mask: new Uint8Array(120 * 300).fill(1),
+    mask: new Uint8Array(120 * 300).fill(255),
     map: null,
   };
   const model = habit(sheet, ["sample", 0, 120, 0], [53, 30, 67, 30], "Baker");
@@ -50,6 +50,10 @@ test("a costume builds a full-depth character with normalized joint weights", ()
     const [contact] = ray.intersectObject(mesh, false);
     assert.ok(contact);
     assert.equal(model.isHead(contact), expected);
+    assert.equal(model.opacity(contact), 1);
+    sheet.mask.fill(0);
+    assert.ok(model.opacity(contact) < 0.54);
+    sheet.mask.fill(255);
   }
   mesh.geometry.dispose();
   mesh.skeleton.dispose();

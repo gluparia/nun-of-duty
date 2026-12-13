@@ -11,6 +11,8 @@ import { round, step, pose, hit } from "./round";
 import { soft, rand, resetSeed } from "./model";
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector("canvas");
+// WebKit may update matchMedia one frame after it changes the viewport.
+const portrait = () => innerWidth <= innerHeight;
 const controls = new AbortController();
 const listen = (el, type, listener) =>
   el.addEventListener(type, listener, { signal: controls.signal });
@@ -22,15 +24,10 @@ let s = round(),
   kick = 0,
   drag = null,
   tilt = false,
+  contact = null,
   timeout;
 const tracker = createAimTracker();
-message(
-  navigator.maxTouchPoints
-    ? "Drag to aim · Tap anywhere to fire"
-    : "Drag to aim · Click to fire",
-  4300,
-);
-startMotion(window, controls.signal, aimWithMotion, message);
+const blocked = () => portrait() || s.paused || document.hidden;
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(71, 1, 0.04, 125);
 camera.position.set(0, 1.65, 0);
@@ -64,7 +61,10 @@ scene.add(specks);
 const ray = new T.Raycaster(),
   center = new T.Vector2();
 const clamp = T.MathUtils.clamp;
-const view = createRenderer(canvas, camera);
+const view = createRenderer(canvas, camera, () => {
+  orient();
+  draw(0);
+});
 const { renderer } = view;
 function target() {
   if (s.fall || !actor.visible) return null;
@@ -112,7 +112,7 @@ function tone(freq, to, length, gain, type = "sine") {
   o.stop(t + length);
 }
 function reload() {
-  if (s.paused || s.reload || s.ammo === 6) return;
+  if (blocked() || s.reload || s.ammo === 6) return;
   s.reload = 0.95;
   tone(260, 88, 0.16, 0.13, "square");
   hud();
@@ -140,14 +140,14 @@ function loseHeart() {
   );
 }
 function shoot() {
-  if (s.paused || s.reload) return;
+  if (blocked() || s.reload) return;
   s.running = true;
   s.ammo--;
   kick = 0.038;
-  $("reticle").animate([{ scale: 1.22 }, { scale: 1 }], 180);
+  $("reticle").firstElementChild.animate([{ scale: 1.22 }, { scale: 1 }], 180);
   tone(190, 29, 0.29, 0.48, "triangle");
   tone(780, 49, 0.14, 0.18, "sawtooth");
-  const contact = target();
+  // Use exactly the result displayed by the most recently rendered frame.
   if (contact) {
     const points = hit(s, contact.headshot);
     if (points || contact.headshot) reward(points, contact.headshot);
@@ -157,6 +157,7 @@ function shoot() {
       tone(360, 180, 0.18, 0.15);
     }
     if (contact.headshot) tone(1680, 2040, 0.25, 0.095);
+    if (points) contact = null;
   }
   if (!s.ammo) reload();
   hud();
@@ -180,10 +181,10 @@ function pause() {
   $("result").textContent = "Score  " + s.score;
   $("resume").hidden = !s.hearts;
   $("restart").textContent = s.hearts ? "Restart" : "Play again";
-  menu.showModal();
+  if (!portrait()) menu.showModal();
 }
 function resume() {
-  if (!s.hearts) return;
+  if (!s.hearts || portrait()) return;
   tracker.reset();
   s.paused = false;
 
@@ -212,19 +213,19 @@ listen(document, "visibilitychange", () => {
 // A small amount of finger motion is normal during a tap. Once a drag
 // starts, lifting the pointer must never fire, even back at the origin.
 listen(canvas, "pointerdown", (e) => {
-  if (s.paused || drag || e.button !== 0) return;
+  if (blocked() || drag || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
 });
 listen(canvas, "pointermove", (e) => {
-  if (drag?.id !== e.pointerId) return;
+  if (blocked() || drag?.id !== e.pointerId) return;
   const dx = e.clientX - drag.x,
     dy = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(dx, dy) < 7) return;
   drag.moved = true;
   drag.x = e.clientX;
   drag.y = e.clientY;
-  const k = (camera.fov * Math.PI) / 180 / innerHeight;
+  const k = (camera.fov * Math.PI) / 180 / canvas.clientHeight;
   aimX = clamp(aimX - dx * k, -0.38, 0.38);
   aimY = clamp(aimY - dy * k, -0.31, 0.19);
   tracker.reset();
@@ -240,7 +241,7 @@ function endDrag(e) {
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
   listen(canvas, event, endDrag);
 listen(window, "keydown", (e) => {
-  if (e.repeat) return;
+  if (e.repeat || portrait()) return;
   if (e.key === "Escape" && !s.paused) {
     e.preventDefault();
     pause();
@@ -254,7 +255,7 @@ listen(window, "keydown", (e) => {
   if (e.code === "KeyR") reload();
 });
 function aimWithMotion(e) {
-  if (drag || s.paused || document.hidden) return;
+  if (drag || blocked()) return;
   const result = tracker.sample(
     e,
     screen.orientation?.angle ?? window.orientation ?? 0,
@@ -272,7 +273,7 @@ function aimWithMotion(e) {
 }
 let clock = 0;
 function draw(dt) {
-  if (s.paused) return;
+  if (dt && blocked()) return;
   clock += dt;
   animateSky(clock);
   animateYard(clock);
@@ -317,7 +318,7 @@ function draw(dt) {
   }
   $("direction").hidden = !actor.visible || s.fall > 0 || Math.abs(screenX) < 1;
   $("direction").classList.toggle("left", screenX < 0);
-  const contact = target();
+  contact = target();
   $("reticle").classList.toggle("lock", !!contact);
   $("reticle").classList.toggle("head", !!contact?.headshot);
   if (!s.hearts) pause();
@@ -342,5 +343,39 @@ function cleanup() {
   for (const resource of assets) resource.dispose();
   view.dispose();
 }
-const dispose = manageLifecycle(canvas, loop, view.resize, cleanup, report);
+let initialized = false;
+function orient() {
+  const orientation = portrait() ? "portrait" : "landscape";
+  if (canvas.dataset.orientation === orientation) return;
+  canvas.dataset.orientation = orientation;
+  drag = null;
+  tracker.reset();
+  aimX = yaw;
+  aimY = pitch;
+  if (portrait()) {
+    menu.close();
+    return;
+  }
+  if (s.paused && !menu.open) menu.showModal();
+  if (!initialized) {
+    initialized = true;
+    message(
+      navigator.maxTouchPoints || "ontouchstart" in window
+        ? "Drag to aim · Tap anywhere to fire"
+        : "Drag to aim · Click to fire",
+      4300,
+    );
+    startMotion(window, controls.signal, aimWithMotion, message);
+  }
+}
+listen(window, "resize", orient);
+orient();
+const dispose = manageLifecycle(
+  canvas,
+  loop,
+  view.resize,
+  cleanup,
+  report,
+  portrait,
+);
 import.meta.hot?.dispose(dispose);

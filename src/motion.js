@@ -31,6 +31,7 @@ export function startMotion(target, signal, onMotion, notify) {
   }
 
   function onTap(event) {
+    if (target.innerWidth <= target.innerHeight) return;
     // If activation hasn't reached touchend, let the following click handle it.
     if (
       event.type === "touchend" &&

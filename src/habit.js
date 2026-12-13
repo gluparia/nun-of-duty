@@ -161,6 +161,15 @@ export function habit(sheet, frame, eyes, look) {
     };
   });
 
+  // UV height stays attached to the animated mesh. Only the head on the
+  // primary surface counts, even if the trailing veil sweeps up behind it.
+  const bodyVertices = positions.length / 3;
+  function isHead(contact) {
+    return (
+      contact.face.a < bodyVertices && contact.uv.y * 1.98 >= height * 0.83
+    );
+  }
+
   // A second layer of pleated fabric hangs free behind the shoulders.
   surface(20, (t, a) => {
     const drop = smooth(t, 0, 1);
@@ -243,33 +252,33 @@ export function habit(sheet, frame, eyes, look) {
         0.195,
       ]);
     }
-  return { mesh, rig, sheet, sockets, top: height };
+  return { mesh, rig, sheet, sockets, top: height, isHead };
 }
 
 export function animateHabit({ rig, mesh }, time, pose, flinch, zombie) {
-  const step = Math.sin(time * 11);
+  const { run = 0, gait = 0 } = pose;
+  const swing = pose.stride * Math.sin(time * 11) + run * gait;
   const breath = Math.sin(time * (zombie ? 3.45 : 2.45));
-  const walk = pose.stride;
   const twitch = zombie ? Math.sin(time * 4.5) * 0.065 : 0;
   rig.spine.rotation.set(
-    0.024 * breath - flinch * 0.92,
-    0.09 * Math.sin(time * 1.75) + walk * step * 0.16,
-    0.016 * breath + twitch,
+    0.024 * breath - flinch * 0.92 + run * 0.13,
+    0.09 * Math.sin(time * 1.75) + swing * 0.16,
+    0.016 * breath + twitch + swing * 0.035,
   );
   rig.spine.scale.y = 1 + 0.01 * breath;
   rig.neck.rotation.set(
-    0.05 * Math.sin(time * 2.3) - flinch * 1.25,
+    0.05 * Math.sin(time * 2.3) - flinch * 1.25 - run * 0.15,
     0.17 * Math.sin(time * 1.58 + 1.2),
     zombie ? 0.14 + twitch : 0.038 * breath,
   );
-  rig.left.rotation.x = 0.06 * breath + walk * 0.16 * step - flinch;
-  rig.right.rotation.x = 0.05 * breath - walk * 0.16 * step - flinch;
-  rig.skirtLeft.rotation.x = 0.043 * breath + walk * 0.24 * step;
+  rig.left.rotation.x = 0.06 * breath + swing * 0.2 - flinch - run * 0.19;
+  rig.right.rotation.x = 0.05 * breath - swing * 0.2 - flinch - run * 0.19;
+  rig.skirtLeft.rotation.x = 0.043 * breath + swing * 0.31;
   rig.skirtRight.rotation.x = -rig.skirtLeft.rotation.x;
   rig.skirtLeft.rotation.z = 0.036 * Math.sin(time * 2.2) + 0.018;
   rig.skirtRight.rotation.z = 0.03 * Math.sin(time * 2.2 - 0.4) - 0.018;
   rig.veil.rotation.set(
-    0.12 + 0.08 * Math.sin(time * 3.7) + walk * 0.24,
+    0.12 + 0.08 * Math.sin(time * 3.7) + pose.stride * 0.24 + run * 0.42,
     0.09 * breath,
     0.082 * Math.sin(time * 2.6 + 0.36),
   );

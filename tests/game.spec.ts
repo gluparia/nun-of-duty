@@ -59,7 +59,8 @@ test("Nun of duty fills both orientations, fires, pauses and restores WebGL", as
   else await canvas.click({ position });
   await expect(page.locator("#ammo .empty")).toHaveCount(1);
   await page.clock.fastForward(1100);
-  await expect(page.locator("#time")).toHaveText("00:59");
+  await expect(page.locator("#time, #timer")).toHaveCount(0);
+  await expect(page.locator("#hearts svg:not(.empty)")).toHaveCount(3);
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
       value: true,
@@ -214,7 +215,77 @@ test("motion starts on the first tap on iOS and on load where supported", async 
   await expect(page.locator("#health")).toHaveText("1 / 2");
   await expect(page.locator("#score")).toHaveText("000000");
   await page.keyboard.press("Space");
-  await expect(page.locator("#score")).toHaveText("000100");
+  const points = Number(await page.locator("#score").textContent());
+  expect(points).toBeGreaterThan(0);
+  expect(points).toBeLessThan(100);
+  await expect(page.locator("#earned")).toHaveText("+" + points);
+  await expect(page.locator("#bonus")).toBeEmpty();
   await page.clock.fastForward(90);
   await expect(page.locator("#health")).toBeHidden();
+});
+
+test("a headshot stops a charge and three contacts end a run", async ({
+  page,
+}, info) => {
+  await freezeClock(page);
+  await page.addInitScript(() => {
+    const random = Math.random;
+    Math.random = () => random() * 0.04;
+  });
+  await page.goto("./");
+  test.skip(
+    await page.getByText(/WebGL 2 is unavailable/).isVisible(),
+    "WebGL unavailable",
+  );
+  await expect(page.locator("canvas")).toHaveAttribute(
+    "data-engine",
+    /three/i,
+    {
+      timeout: 30000,
+    },
+  );
+  const hearts = page.locator("#hearts svg:not(.empty)");
+  const { width, height } = page.viewportSize()!;
+  const fov = Math.min(91, 71 / Math.min(width / height / 0.95, 1));
+  const pixels = (height * 180) / (Math.PI * fov);
+  await page.clock.fastForward(100);
+  await expect(hearts).toHaveCount(3);
+  await expect(page.locator("#health")).toHaveText("2 / 2");
+  // Track the opening Baker's head through the start of her charge.
+  await page.mouse.move(width / 2, height / 2);
+  await page.mouse.down();
+  await page.mouse.move(width / 2 + 0.15 * pixels, height / 2 + 0.024 * pixels);
+  await page.mouse.up();
+  await page.clock.fastForward(200);
+  await expect(page.locator("#reticle")).toHaveClass(/head/);
+  await page.keyboard.press("Space");
+  await expect(page.locator("#bonus")).toHaveText("Headshot ×2");
+  const points = Number(await page.locator("#score").textContent());
+  expect(points).toBeGreaterThan(100);
+  expect(points % 2).toBe(0);
+  await page.clock.fastForward(1200);
+  for (const remaining of [2, 1, 0]) {
+    await expect(hearts).toHaveCount(remaining + 1);
+    if (remaining === 2) {
+      await page.clock.fastForward(3240);
+      await page.screenshot({
+        path: info.outputPath("charge.png"),
+        scale: "css",
+      });
+      await page.clock.fastForward(850);
+    } else {
+      await page.clock.fastForward(4100);
+    }
+    await expect(hearts).toHaveCount(remaining);
+    if (remaining) await page.clock.fastForward(900);
+  }
+  await expect(page.getByRole("heading")).toHaveText("Game over");
+  await expect(page.locator("#result")).toContainText(String(points));
+  await expect(page.locator("#resume")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Play again" }).click();
+  await expect(hearts).toHaveCount(3);
+  await expect(page.locator("#score")).toHaveText("000000");
+  await expect(page.getByRole("dialog")).toBeHidden();
 });

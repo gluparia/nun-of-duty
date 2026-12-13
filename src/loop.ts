@@ -7,13 +7,14 @@ export function createLoop(draw: (seconds: number) => void, report: (fps: number
   function frame(now: number) {
     const delta = previous === undefined ? 0 : (now - previous) / 1000
     previous = now
-    draw(delta)
     elapsed += delta
     if (delta > 0) frames++
     if (elapsed >= 1) {
       report(Math.round(frames / elapsed))
       frames = elapsed = 0
     }
+    // Adapting resolution can clear the drawing buffer. Render after it.
+    draw(delta)
     request = requestAnimationFrame(frame)
   }
 

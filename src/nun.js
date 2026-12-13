@@ -62,15 +62,17 @@ export async function loadCast() {
     active.mesh.visible = true;
   }
 
-  function distance(ray) {
+  function intersect(ray) {
     const { mesh, sheet } = active;
     const contact = ray.intersectObject(mesh, false)[0];
     if (!contact) return null;
     const { printWeight } = mesh.geometry.attributes;
-    if (printWeight.getX(contact.face.a) < 0.5) return contact.distance;
-    const x = Math.floor(contact.uv.x * sheet.width);
-    const y = Math.floor((1 - contact.uv.y) * sheet.height);
-    return sheet.mask[y * sheet.width + x] ? contact.distance : null;
+    if (printWeight.getX(contact.face.a) >= 0.5) {
+      const x = Math.floor(contact.uv.x * sheet.width);
+      const y = Math.floor((1 - contact.uv.y) * sheet.height);
+      if (!sheet.mask[y * sheet.width + x]) return null;
+    }
+    return { distance: contact.distance, headshot: active.isHead(contact) };
   }
 
   function update(pos, clock, flinch, zombie) {
@@ -93,7 +95,7 @@ export async function loadCast() {
     actor,
     select,
     update,
-    distance,
+    intersect,
     get top() {
       return active.top;
     },

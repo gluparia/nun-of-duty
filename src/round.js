@@ -10,81 +10,125 @@ const spots = [
   [6.54, 2.54, -8.42],
   [-6.6, -2.31, -8.28],
 ];
-function appearance(random) {
+const exposure = 4;
+const reach = 0.87;
+
+function appearance(random, entry = 0.85) {
   const look = looks[Math.floor(random() * looks.length)];
   const zombie = random() < 0.05;
   const maxHits = zombie ? 2 + Math.floor(random() * 9) : 1;
-  return { look, zombie, maxHits, remaining: maxHits };
+  // Tougher zombies leave time for more taps and, if needed, a reload.
+  const charge = zombie
+    ? 3.15 + 0.32 * (maxHits - 2) + (maxHits > 6 ? 0.95 : 0)
+    : 0;
+  return { look, zombie, maxHits, remaining: maxHits, entry, charge };
 }
 
-export function hit(s) {
-  if (s.paused || !pose(s).visible || s.fall) return;
-  if (--s.nun.remaining === 0) {
-    s.score += 100;
-    s.fall = 0.001;
-  } else {
+export function killPoints(seconds, headshot) {
+  const base = Math.round(100 / (1 + seconds / 2));
+  return headshot ? base * 2 : base;
+}
+
+export function hit(s, headshot = false) {
+  if (!s.hearts || s.paused || s.fall || !pose(s).visible) return 0;
+  s.nun.remaining = Math.max(0, s.nun.remaining - (headshot ? 2 : 1));
+  if (s.nun.remaining > 0) {
     s.flinch = 0.22;
+    return 0;
   }
+  const points = killPoints(s.age, headshot);
+  s.score += points;
+  s.fall = 0.001;
+  return points;
 }
 
 export function round(random = Math.random) {
   return {
-    time: 60,
-    elapsed: 0,
+    hearts: 3,
     score: 0,
     ammo: 6,
     reload: 0,
     running: false,
     paused: false,
-    nun: appearance(random),
+    // The opening character is already out when the player takes control.
+    nun: appearance(random, 0),
     flinch: 0,
     spot: 0,
-    age: 1,
+    age: 0,
     fall: 0,
+    recovery: 0,
   };
 }
+
+function next(s, random) {
+  s.spot =
+    (s.spot + 1 + Math.floor(random() * (spots.length - 1))) % spots.length;
+  s.nun = appearance(random);
+  s.flinch = s.age = s.fall = s.recovery = 0;
+}
+
 export function step(s, dt, random = Math.random) {
-  if (!s.running || s.paused) return;
-  s.time = Math.max(0, s.time - dt);
-  s.elapsed += dt;
+  if (!s.running || s.paused || !s.hearts) return;
   if (s.reload > 0) {
     s.reload = Math.max(0, s.reload - dt);
     if (!s.reload) s.ammo = 6;
   }
   s.flinch = Math.max(0, s.flinch - dt);
-  if (s.fall) s.fall += dt;
-  else s.age += dt;
-  if (s.fall ? s.fall > 1.12 : s.age > duration(s) + 0.88) {
-    s.spot =
-      (s.spot + 1 + Math.floor(random() * (spots.length - 1))) % spots.length;
-    s.nun = appearance(random);
-    s.flinch = 0;
-    s.age = 0;
-    s.fall = 0;
+  if (s.fall) {
+    s.fall += dt;
+    if (s.fall > 1.12) next(s, random);
+    return;
+  }
+  if (s.recovery) {
+    s.recovery -= dt;
+    if (s.recovery <= 0) next(s, random);
+    return;
+  }
+  s.age += dt;
+  const exposed = s.age - s.nun.entry;
+  if (s.nun.zombie) {
+    if (exposed >= s.nun.charge) {
+      s.hearts--;
+      s.recovery = 0.85;
+      if (!s.hearts) s.running = false;
+    }
+  } else if (exposed >= exposure + 0.88) {
+    next(s, random);
   }
 }
-function duration(s) {
-  // Leave room for follow-up hits and an automatic reload.
-  const extra = (s.nun.maxHits - 1) * 0.48 + (s.nun.maxHits > 6 ? 1 : 0);
-  return 4.85 - (1.54 * s.elapsed) / 60 + extra;
-}
+
 export function pose(s) {
   const [start, end, z] = spots[s.spot];
+  const { entry, zombie, charge } = s.nun;
+  const exposed = s.age - entry;
   const u = Math.max(
     0,
-    Math.min(1, s.age / 0.85, (duration(s) - s.age) / 0.78),
+    Math.min(
+      1,
+      entry ? s.age / entry : 1,
+      zombie ? 1 : (exposure - exposed) / 0.78,
+    ),
   );
   // Rise behind the cover before moving sideways.
   const lateral = Math.max(0, (u - 0.26) / 0.74);
   const mix = lateral * lateral * (3 - 2 * lateral);
   const rise = Math.min(1, u * 1.4);
   const fall = Math.min(1, s.fall * 1.8);
+  // Zombies clear the outer graves, then accelerate down the open path.
+  const lane = zombie ? Math.max(-1.32, Math.min(1.32, end)) : end;
+  const progress = zombie ? Math.max(0, Math.min(1, exposed / charge)) : 0;
+  const travel = progress * (0.72 + 0.28 * progress);
+  const run = Math.min(1, progress * 10) * (1 - fall);
+  const gait = Math.sin(exposed * 12);
+  const bounce = 0.035 * Math.abs(gait) * run;
   return {
-    x: start + (end - start) * mix,
-    z,
-    y: -((1 - rise) ** 2) * 2.5 + 0.035 * Math.sin(s.age * 3) - fall * 0.45,
+    x: (start + (lane - start) * mix) * (1 - travel),
+    z: z + (-reach - z) * travel,
+    y: -((1 - rise) ** 2) * 2.5 + bounce - fall * 0.45,
     stride: 4 * lateral * (1 - lateral) * (1 - fall),
+    run,
+    gait,
     angle: -fall * fall * 1.65,
-    visible: s.fall < 0.61 && u > 0,
+    visible: !s.recovery && s.fall < 0.61 && u > 0,
   };
 }

@@ -67,20 +67,21 @@ const clamp = T.MathUtils.clamp;
 const view = createRenderer(canvas, camera);
 const { renderer } = view;
 function target() {
-  if (s.fall || !actor.visible) return false;
+  if (s.fall || !actor.visible) return null;
   ray.setFromCamera(center, camera);
   ray.far = 12;
-  const distance = cast.distance(ray);
-  if (distance === null) return false;
-  ray.far = distance;
-  return ray.intersectObject(cover, false).length === 0;
+  const contact = cast.intersect(ray);
+  if (!contact) return null;
+  ray.far = contact.distance;
+  return ray.intersectObject(cover, false).length === 0 ? contact : null;
 }
 function hud() {
   $("score").textContent = String(s.score).padStart(6, "0");
-  const t = Math.ceil(s.time);
-  $("time").textContent =
-    t === 60 ? "01:00" : "00:" + String(t).padStart(2, "0");
-  $("time").style.color = t <= 10 ? "#ff6155" : "";
+  const hearts = $("hearts");
+  hearts.setAttribute("aria-label", s.hearts + " of 3 hearts");
+  Array.from(hearts.children).forEach((el, i) =>
+    el.classList.toggle("empty", i >= s.hearts),
+  );
   Array.from($("ammo").children).forEach((el, i) =>
     el.classList.toggle("empty", i >= s.ammo),
   );
@@ -116,6 +117,28 @@ function reload() {
   tone(260, 88, 0.16, 0.13, "square");
   hud();
 }
+function reward(points, headshot) {
+  const el = $("reward");
+  for (const animation of el.getAnimations()) animation.cancel();
+  $("bonus").textContent = headshot ? "Headshot ×2" : "";
+  $("earned").textContent = points ? "+" + points : "";
+  el.animate(
+    [
+      { opacity: 1, top: "40%" },
+      { opacity: 1, top: "36%", offset: 0.5 },
+      { opacity: 0, top: "31%" },
+    ],
+    points ? 830 : 430,
+  );
+}
+function loseHeart() {
+  tone(135, 32, 0.48, 0.48, "triangle");
+  $("damage").animate([{ opacity: 0.9 }, { opacity: 0 }], 630);
+  $("hearts").children[s.hearts].animate(
+    [{ transform: "scale(1.5)", fill: "#ff3345" }, { transform: "scale(1)" }],
+    440,
+  );
+}
 function shoot() {
   if (s.paused || s.reload) return;
   s.running = true;
@@ -124,20 +147,16 @@ function shoot() {
   $("reticle").animate([{ scale: 1.22 }, { scale: 1 }], 180);
   tone(190, 29, 0.29, 0.48, "triangle");
   tone(780, 49, 0.14, 0.18, "sawtooth");
-  if (target()) {
-    hit(s);
-    if (s.fall) {
+  const contact = target();
+  if (contact) {
+    const points = hit(s, contact.headshot);
+    if (points || contact.headshot) reward(points, contact.headshot);
+    if (points) {
       tone(1190, 1110, 0.71, 0.105);
-      $("reward").animate(
-        [
-          { opacity: 1, top: "43%" },
-          { opacity: 0, top: "33%" },
-        ],
-        650,
-      );
     } else {
       tone(360, 180, 0.18, 0.15);
     }
+    if (contact.headshot) tone(1680, 2040, 0.25, 0.095);
   }
   if (!s.ammo) reload();
   hud();
@@ -157,14 +176,14 @@ function pause() {
   if (s.paused) return;
   s.paused = true;
   drag = null;
-  menu.querySelector("h1").textContent = s.time ? "Paused" : "Time’s up";
+  menu.querySelector("h1").textContent = s.hearts ? "Paused" : "Game over";
   $("result").textContent = "Score  " + s.score;
-  $("resume").hidden = !s.time;
-  $("restart").textContent = s.time ? "Restart" : "Play again";
+  $("resume").hidden = !s.hearts;
+  $("restart").textContent = s.hearts ? "Restart" : "Play again";
   menu.showModal();
 }
 function resume() {
-  if (!s.time) return;
+  if (!s.hearts) return;
   tracker.reset();
   s.paused = false;
 
@@ -179,10 +198,13 @@ $("resume").onclick = resume;
 $("restart").onclick = () => {
   s = round();
   cast.select(s.nun);
-  $("health").hidden = true;
+  for (const el of [$("damage"), $("reward"), $("hearts")])
+    for (const animation of el.getAnimations({ subtree: true }))
+      animation.cancel();
   pitch = yaw = aimX = aimY = kick = 0;
   hud();
   resume();
+  draw(0);
 };
 listen(document, "visibilitychange", () => {
   if (document.hidden && s.running) pause();
@@ -254,12 +276,13 @@ function draw(dt) {
   clock += dt;
   animateSky(clock);
   animateYard(clock);
-  const old = Math.ceil(s.time),
+  const hearts = s.hearts,
     loading = s.reload > 0;
   const previous = s.nun;
   step(s, dt);
   if (previous !== s.nun) cast.select(s.nun);
-  if (old !== Math.ceil(s.time) || (loading && !s.reload)) {
+  if (hearts !== s.hearts || (loading && !s.reload)) {
+    if (hearts !== s.hearts) loseHeart();
     if (loading && !s.reload) tone(470, 170, 0.12, 0.1, "square");
     hud();
   }
@@ -287,17 +310,21 @@ function draw(dt) {
     pos.y < -0.1 ||
     Math.abs(screenX) > 1;
   if (!health.hidden) {
-    health.style.left = (screenX + 1) * 50 + "%";
-    health.style.top = (1 - projected.y) * 50 + "%";
+    health.style.left = "clamp(36px, " + (screenX + 1) * 50 + "%, 100% - 36px)";
+    health.style.top = "max(88px, " + (1 - projected.y) * 50 + "%)";
     const label = s.nun.remaining + " / " + s.nun.maxHits;
     if (health.textContent !== label) health.textContent = label;
   }
   $("direction").hidden = !actor.visible || s.fall > 0 || Math.abs(screenX) < 1;
   $("direction").classList.toggle("left", screenX < 0);
-  $("reticle").classList.toggle("lock", target());
-  if (!s.time) pause();
+  const contact = target();
+  $("reticle").classList.toggle("lock", !!contact);
+  $("reticle").classList.toggle("head", !!contact?.headshot);
+  if (!s.hearts) pause();
 }
-const loop = createLoop(draw, view.adapt);
+const loop = createLoop(draw, (fps) => {
+  if (!s.paused) view.adapt(fps);
+});
 function cleanup() {
   controls.abort();
   clearTimeout(timeout);

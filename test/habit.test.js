@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Vector3 } from "three";
+import { Raycaster, Vector3 } from "three";
 import { habit, animateHabit } from "../src/habit.js";
 
 test("a costume builds a full-depth character with normalized joint weights", () => {
@@ -38,6 +38,19 @@ test("a costume builds a full-depth character with normalized joint weights", ()
   const angle = rig.neck.rotation.x;
   animateHabit(model, 1, pose, 0.2, true);
   assert.ok(rig.neck.rotation.x < angle);
+  // Aim at the moving bones after the flinch, rather than a fixed screen strip.
+  mesh.updateMatrixWorld(true);
+  const origin = new Vector3(0, 1.65, 5);
+  for (const [bone, expected] of [
+    [rig.neck, true],
+    [rig.spine, false],
+  ]) {
+    const center = bone.localToWorld(new Vector3(0, 0.14, 0));
+    const ray = new Raycaster(origin, center.sub(origin).normalize());
+    const [contact] = ray.intersectObject(mesh, false);
+    assert.ok(contact);
+    assert.equal(model.isHead(contact), expected);
+  }
   mesh.geometry.dispose();
   mesh.skeleton.dispose();
   mesh.material.dispose();

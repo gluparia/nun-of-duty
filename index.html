@@ -12,7 +12,11 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <svg xmlns="http://www.w3.org/2000/svg" style="display: none">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      style="position: absolute; width: 0; height: 0"
+      aria-hidden="true"
+    >
       <symbol id="skull" viewBox="0 0 48 48">
         <path
           fill="currentColor"
@@ -22,9 +26,16 @@
         />
         <path stroke="#644a38" d="M24 7v11m-4-7h8" />
       </symbol>
-      <symbol id="clock" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 6v6l4 2" />
+      <linearGradient id="ruby" x1="0" y1="0" x2="0.3" y2="1">
+        <stop stop-color="#ff9469" />
+        <stop offset=".32" stop-color="#f63c43" />
+        <stop offset="1" stop-color="#9e0723" />
+      </linearGradient>
+      <symbol id="heart" viewBox="0 0 32 30">
+        <path
+          d="M16 28C12 24 1.5 17.5 1.5 9.5 1.5 1.3 11-1.1 16 6 21-1.1 30.5 1.3 30.5 9.5 30.5 17.5 20 24 16 28Z"
+        />
+        <path d="M5.7 10Q6 5.3 10.5 5.9" fill="none" opacity=".72" />
       </symbol>
       <symbol id="audio" viewBox="0 0 24 24">
         <path fill="currentColor" stroke="none" d="M2 8h5l6-5v18l-6-5H2z" />
@@ -44,6 +55,7 @@
     <main id="game"><canvas></canvas></main>
     <div id="error" role="alert" hidden></div>
     <div id="shade"></div>
+    <div id="damage"></div>
     <div id="hud">
       <div id="points">
         <div class="badge">
@@ -51,8 +63,10 @@
         </div>
         <div><span>Score</span><strong id="score">000000</strong></div>
       </div>
-      <div id="timer">
-        <svg><use href="#clock" /></svg><strong id="time">01:00</strong>
+      <div id="hearts" role="img" aria-label="3 of 3 hearts">
+        <svg><use href="#heart" /></svg>
+        <svg><use href="#heart" /></svg>
+        <svg><use href="#heart" /></svg>
       </div>
       <nav>
         <button
@@ -75,7 +89,7 @@
         </svg>
       </div>
       <div id="direction" hidden></div>
-      <div id="reward">+100</div>
+      <div id="reward"><span id="bonus"></span><b id="earned"></b></div>
       <div id="health" hidden></div>
       <div id="notice" role="status"></div>
       <div id="mag">
@@ -91,8 +105,12 @@
       <h1>Paused</h1>
       <p id="result"></p>
       <p>
-        Drag or tilt to aim. Tap anywhere or press Space to fire at the
-        crosshair. Reload with the arrow or R.
+        Stop charging zombies before they take a heart. Faster kills earn more.
+        Headshots double damage and kill points.
+      </p>
+      <p>
+        Drag or tilt to aim. Tap or press Space to fire. Reload with the arrow
+        or R.
       </p>
       <button id="resume">Resume</button>
       <button id="restart">Restart</button>

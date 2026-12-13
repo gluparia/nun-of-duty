@@ -2,9 +2,15 @@
 
 [Play Nun of duty](https://nunofduty.giorgioluparia.com) · [GitHub source](https://github.com/gluparia/nun-of-duty)
 
-Aim at the nuns emerging from cover in a moonlit churchyard. The 60-second clock starts when you aim or fire. Each nun you take down earns 100 points. The six-shot magazine reloads automatically when empty.
+Survive the moonlit churchyard with three hearts and no time limit. Play starts when you aim or fire. Ordinary nuns retreat if you miss them. Red-eyed zombies charge toward you. Every zombie that reaches you takes one heart, and the run ends when you lose the last one.
 
-Each appearance randomly selects one of the ten characters in the [roster](src/roster.js). Each has an independent 5% chance of becoming a zombie. Ordinary nuns take one hit. Look for glowing red eyes and a counter above a zombie showing the hits left out of the original 2–10. Tougher zombies stay out longer, and reloading preserves your progress against them.
+Each appearance randomly selects one of the ten characters in the [roster](src/roster.js). Each has an independent 5% chance of becoming a zombie. Ordinary nuns take one hit. Zombies start with 2–10 hit points, shown above their heads. Tougher zombies give you more time to stop them. The six-shot magazine reloads automatically when empty, and reloading preserves damage.
+
+## Scoring
+
+Each kill earns up to 100 points. The value drops quickly at first, then more slowly. A kill after one second earns 67 points, after two seconds 50, and after four seconds 33. The game rounds `100 / (1 + seconds / 2)` to the nearest integer. Each appearance starts its own count, including the move out of cover. The first character waits for your first input. Pausing freezes the action and the score calculation.
+
+The crosshair turns red over the body and gold over the head. Every headshot deals two damage to a zombie. A finishing headshot doubles the rounded kill score for any character. Earlier hits earn no points.
 
 ## Controls
 
@@ -27,13 +33,15 @@ Motion aiming uses the direction of the rear camera derived from device orientat
 
 A wide-angle camera frames the chapel, mountains and churchyard. The yard stores moonlight and firelight separately in the vertex data, so a single shader can vary light across the stones and grass as the lanterns flicker. This trades some vertex memory for fewer draw calls. Bat wings, mist, swaying grass and character movement use elapsed time.
 
+Zombies emerge from cover and accelerate down the open path. Their progress drives the forward lean, stride, bouncing steps and flowing veil. On contact, the zombie disappears during a short recovery period to prevent repeated damage. A killing hit stops the approach immediately. The game checks the impact's texture coordinates on the moving mesh against the head region for that character, excluding the separate trailing veil.
+
 The [cast artwork](src/cast) includes the Baker, Elder, Grin, Charmer, Mother Superior, Soloist, Before Coffee, Librarian, Boxer and Gardener. Both versions of the Charmer use the revised velvet dress in `charmer.webp`. Each character uses a skinned 3D mesh. Cross-sections derived from the costume silhouette form the head, torso and robe, with a separate trailing veil and shoes. Eight bones animate the spine, neck, shoulders, hips, skirt and veil. The portraits supply the surface detail on the front, including hands and props. The sides transition to dark fabric. This keeps the cast small enough for mobile and favors a front-facing view. Meshes are built on first use and cached. A hit must land on an opaque part of the active character and clear the cover geometry in the yard. The renderer adjusts resolution to frame rate, preserving detail at normal screen densities within the overall pixel budget.
 
 ## Verification
 
 Install the Playwright browsers with `npx playwright install chromium firefox webkit`. On Linux, install the corresponding system libraries. Run `npm run check` for lint, TypeScript checks, simulation and resolution tests, production build and browser tests. Run locally or on authorized self-hosted infrastructure.
 
-Unit tests cover the zombie probability boundary, all nine zombie hit counts, reloads, scoring, respawns, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks both orientations, firing, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips the gameplay scenario when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
+Unit tests cover the zombie probability boundary, all nine zombie hit counts, reloads, score decay, headshot damage, respawns, survival, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks both orientations, firing, a headshot on a moving zombie, losing all three hearts, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips gameplay scenarios when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
 
 ## Commit privacy
 

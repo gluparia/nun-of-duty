@@ -1,22 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { round, step, pose, hit } from "../src/round.js";
+import { round, step, pose, hit, killPoints } from "../src/round.js";
 
 import { looks } from "../src/roster.js";
 
-test("the timer waits for input and freezes when paused", () => {
-  const state = round();
+test("the game waits for input, pauses and runs indefinitely without damage", () => {
+  const state = round(() => 0.5);
+  assert.equal(state.hearts, 3);
   const initial = structuredClone(state);
   step(state, 5);
   assert.deepEqual(state, initial);
   state.running = true;
-  step(state, 10);
+  step(state, 1);
   state.paused = true;
+  const frozen = structuredClone(state);
   step(state, 6);
-  assert.equal(state.time, 50);
+  hit(state, true);
+  assert.deepEqual(state, frozen);
   state.paused = false;
-  step(state, 51);
-  assert.equal(state.time, 0);
+  for (let i = 0; i < 3600; i++) step(state, 1, () => 0.5);
+  assert.equal(state.running, true);
+  assert.equal(state.hearts, 3);
+  assert.equal(state.score, 0);
+  assert.equal("time" in state, false);
 });
 
 test("a hit leads to a fall, a gap, and a new hiding spot", () => {
@@ -101,7 +107,7 @@ test("a tough zombie survives a reload, scores once, then rerolls on respawn", (
   assert.equal(state.ammo, 6);
   hit(state);
   hit(state);
-  assert.equal(state.score, 100);
+  assert.equal(state.score, killPoints(4.6, false));
   assert.equal(state.nun.remaining, 0);
   step(state, 1.2, rolls(0, 0.87, 0.95));
   assert.equal(state.nun.look, looks[8]);
@@ -110,4 +116,73 @@ test("a tough zombie survives a reload, scores once, then rerolls on respawn", (
   step(state, 6, rolls(0, 0.21, 0, 0.55));
   assert.equal(state.nun.look, looks[2]);
   assert.equal(state.nun.remaining, 6);
+});
+
+test("each appearance starts a fresh score curve with diminishing losses", () => {
+  const state = { ...round(() => 0.5), running: true };
+  const scores = [0, 1, 2, 3, 4].map((seconds) => killPoints(seconds, false));
+  assert.deepEqual(scores, [100, 67, 50, 40, 33]);
+  for (let i = 2; i < scores.length; i++)
+    assert.ok(scores[i - 2] - scores[i - 1] > scores[i - 1] - scores[i]);
+  step(state, 2);
+  assert.equal(hit(state), 50);
+  step(state, 1.2, () => 0.5);
+  assert.equal(state.age, 0);
+  step(state, 1);
+  assert.equal(hit(state, true), 134);
+  assert.equal(state.score, 184);
+  assert.equal(hit(state, true), 0);
+});
+
+test("headshots do two damage, doubling points only on the finishing hit", () => {
+  const state = round(rolls(0, 0, 0.2)); // three hits
+  state.running = true;
+  step(state, 1);
+  assert.equal(hit(state, true), 0);
+  assert.equal(state.nun.remaining, 1);
+  step(state, 1);
+  assert.equal(hit(state), 50);
+  assert.equal(state.score, 50);
+  step(state, 1.2, rolls(0, 0, 0, 0.2));
+  step(state, 1);
+  hit(state, true);
+  assert.equal(hit(state, true), 134);
+  assert.equal(state.nun.remaining, 0);
+  assert.equal(state.score, 184);
+});
+
+test("charging zombies advance toward the player and pause in place", () => {
+  const state = { ...round(() => 0), running: true };
+  const start = pose(state);
+  step(state, state.nun.charge / 2);
+  const mid = pose(state);
+  assert.ok(mid.z > start.z && mid.x < start.x && mid.run > 0);
+  state.paused = true;
+  step(state, 50);
+  assert.deepEqual(pose(state), mid);
+  state.paused = false;
+  step(state, state.nun.charge / 2 - 0.01);
+  assert.ok(Math.abs(pose(state).x) < 0.01 && pose(state).z > -1);
+  assert.ok(hit(state, true) > 0);
+  step(state, 1.25, () => 0.5);
+  assert.equal(state.hearts, 3);
+});
+
+test("contact costs exactly one heart, then the third contact ends the game", () => {
+  const state = { ...round(() => 0), running: true };
+  for (const hearts of [2, 1, 0]) {
+    step(state, state.nun.entry + state.nun.charge + 0.01);
+    assert.equal(state.hearts, hearts);
+    assert.equal(pose(state).visible, false);
+    assert.equal(hit(state, true), 0);
+    assert.equal(state.score, 0);
+    step(state, 0.3);
+    assert.equal(state.hearts, hearts);
+    if (hearts) step(state, 0.6, () => 0);
+  }
+  assert.equal(state.running, false);
+  const end = structuredClone(state);
+  step(state, 999);
+  hit(state, true);
+  assert.deepEqual(state, end);
 });

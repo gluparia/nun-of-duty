@@ -29,10 +29,15 @@ canvas:active {
   cursor: grabbing;
 }
 #shade,
+#damage,
 #hud {
   position: fixed;
   inset: 0;
   pointer-events: none;
+}
+#damage {
+  background: radial-gradient(ellipse, transparent 30%, #b50d2199 74%, #ed2539);
+  opacity: 0;
 }
 #shade {
   background:
@@ -51,7 +56,7 @@ canvas:active {
   text-shadow: 0 2px 5px black;
 }
 #points,
-#timer,
+#hearts,
 nav,
 #mag {
   position: absolute;
@@ -139,19 +144,27 @@ strong {
   font-variant-numeric: tabular-nums;
   letter-spacing: 1px;
 }
-#timer {
+#hearts {
   left: 50%;
   transform: translateX(-50%);
-  gap: 10px;
+  gap: 8px;
   height: var(--small);
 }
-#timer svg {
-  width: 25px;
-  height: 25px;
-  color: var(--gold);
+#hearts svg {
+  width: 32px;
+  height: 30px;
+  fill: url(#ruby) #ed3445;
+  stroke: #ffdc9c;
+  stroke-width: 1.45;
+  filter: drop-shadow(0 2px 4px #09010b) drop-shadow(0 0 5px #ff16224d);
 }
-#timer:before,
-#timer:after {
+#hearts svg.empty {
+  fill: #0e0d1bbf;
+  stroke: #a49282;
+  filter: drop-shadow(0 1px 3px black);
+}
+#hearts:before,
+#hearts:after {
   content: "";
   width: 55px;
   height: 7px;
@@ -162,7 +175,7 @@ strong {
       no-repeat;
   clip-path: polygon(0 32%, 88% 32%, 94% 0, 100% 50%, 94% 100%, 88% 68%, 0 68%);
 }
-#timer:after {
+#hearts:after {
   transform: rotate(180deg);
 }
 #mag {
@@ -236,6 +249,10 @@ i.empty {
 #reticle.lock svg {
   color: #ff413a;
 }
+#reticle.head svg {
+  color: #ffda75;
+  filter: drop-shadow(0 1px 2px black) drop-shadow(0 0 4px #ffac27);
+}
 #health {
   position: fixed;
   transform: translate(-50%, -100%);
@@ -250,8 +267,21 @@ i.empty {
 }
 #reward {
   opacity: 0;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 2px 4px #050414,
+    0 1px 8px #080517;
+}
+#earned {
   font: 700 27px Cinzel;
   color: var(--gold);
+}
+#bonus {
+  display: block;
+  font-size: 17px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
 }
 #notice {
   top: 78%;
@@ -301,7 +331,8 @@ dialog button {
   letter-spacing: 2px;
   margin-top: 12px;
 }
-#resume {
+#resume,
+#resume[hidden] + #restart {
   background: #9d1621;
 }
 [hidden] {
@@ -329,17 +360,17 @@ dialog button {
   strong {
     font-size: 21px;
   }
-  #timer:before,
-  #timer:after {
+  #hearts:before,
+  #hearts:after {
     display: none;
   }
-  #timer,
+  #hearts,
   nav {
     gap: 6px;
   }
-  #timer svg {
-    width: 19px;
-    height: 19px;
+  #hearts svg {
+    width: 24px;
+    height: 23px;
   }
   #ammo {
     gap: 4px;
@@ -361,13 +392,43 @@ dialog button {
   }
 }
 @media (max-width: 520px) {
-  #timer {
-    left: 54%;
+  #hearts {
+    left: 55%;
+    gap: 4px;
+  }
+}
+@media (max-height: 480px) {
+  dialog {
+    width: min(510px, 80vw);
+  }
+  dialog svg,
+  dialog .game-title {
+    display: none;
+  }
+  dialog p {
+    margin: 6px 0;
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  dialog button {
+    display: inline-block;
+    width: 46%;
+    margin: 6px 1% 0;
+  }
+  dialog button[hidden] {
+    display: none;
   }
 }
 @media (max-width: 370px) {
   .badge {
     display: none;
+  }
+  #hearts {
+    left: 50%;
+    gap: 3px;
+  }
+  #hearts svg {
+    width: 21px;
   }
 }
 #direction {

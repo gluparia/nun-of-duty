@@ -164,6 +164,23 @@ test.describe("Italian interface", () => {
     await page.setViewportSize({ width: 844, height: 280 });
     await page.clock.fastForward(100);
     await expect(canvas).toHaveAttribute("data-orientation", "landscape");
+    const fullscreen = page.locator("#fullscreen");
+    if (info.project.name === "android") {
+      await expect(fullscreen).toHaveAccessibleName("Schermo intero");
+      await fullscreen.tap();
+      await expect(fullscreen).toHaveAccessibleName("Esci da schermo intero");
+      expect(
+        await page.evaluate(
+          () => document.fullscreenElement === document.documentElement,
+        ),
+      ).toBe(true);
+      await expect(page.locator("#hearts")).toBeVisible();
+      await fullscreen.tap();
+      await expect(fullscreen).toHaveAccessibleName("Schermo intero");
+      expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
+        false,
+      );
+    } else await expect(fullscreen).toBeHidden();
     if (info.project.name === "ios") {
       await expect(tip).toBeVisible();
       await expect(tip).toContainText("Aggiungi alla schermata Home");

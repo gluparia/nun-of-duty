@@ -47,6 +47,8 @@ The browser tab, Home Screen, rotation prompt, score badge and pause menu use th
 
 Before a run, iPhone Safari shows these steps in landscape if the visible page is at least 40 CSS pixels shorter than the screen’s short side. This estimates space lost to the toolbars. The tip responds to viewport changes and stays hidden in standalone and full-screen modes. **Play in Safari** dismisses it for the tab session, or for the page if storage is blocked. The tip never interrupts an active run.
 
+On Android, tap the four corners beside the sound button to enter or exit full screen. This button uses the browser’s Fullscreen API on the entire page so the controls stay visible. The browser requires a tap. If the browser blocks the request, the game stays playable. The installed game requests full screen at launch through the web app manifest. Browsers that do not support this display mode can fall back to standalone mode. The button stays hidden when the installed game already fills the screen or the API is unavailable.
+
 Switching apps pauses an active run. Tap Resume on return to restore sound. The mute setting persists when switching apps. Reduce Motion disables cylinder rotation, head bob and side-to-side sway during walks.
 
 ## Local development

@@ -40,6 +40,9 @@ export const labels = {
     recovery: "Graphics paused. Waiting for WebGL to recover…",
     loadError: "Unable to load the game. Refresh to retry.",
     fullScreen: "Play full screen",
+    enterScreen: "Full screen",
+    exitScreen: "Exit full screen",
+    screenError: "Couldn’t change full screen mode.",
     reason: "Safari’s toolbars leave less room to play.",
     share: "Tap <b>Share</b> in Safari. If it’s hidden, tap <b>•••</b> first.",
     addHome: "Tap <b>Add to Home Screen</b>.",
@@ -81,6 +84,9 @@ export const labels = {
     loadError:
       "Impossibile caricare il gioco. Ricarica la pagina per riprovare.",
     fullScreen: "Gioca a tutto schermo",
+    enterScreen: "Schermo intero",
+    exitScreen: "Esci da schermo intero",
+    screenError: "Impossibile cambiare la modalità a schermo intero.",
     reason: "Le barre di Safari riducono lo spazio di gioco.",
     share:
       "In Safari tocca <b>Condividi</b>. Se non lo vedi, tocca <b>•••</b>.",

@@ -103,6 +103,10 @@ nav {
   right: 0;
   gap: 12px;
 }
+#fullscreen:not(.expanded) path:last-child,
+#fullscreen.expanded path:first-child {
+  display: none;
+}
 .badge {
   width: 54px;
   height: 54px;
@@ -513,6 +517,16 @@ dialog button:focus-visible {
   #hearts {
     left: 55%;
     gap: 4px;
+  }
+}
+@media (min-width: 415px) and (max-width: 520px) {
+  #hud:has(#fullscreen:not([hidden])) #hearts {
+    left: 50%;
+  }
+}
+@media (max-width: 414px) {
+  nav:has(#fullscreen:not([hidden])) {
+    flex-direction: column-reverse;
   }
 }
 @media (max-height: 590px) {

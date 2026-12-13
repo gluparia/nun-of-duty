@@ -1,5 +1,6 @@
 import { gameAudio } from "./audio.js";
 import { createHomeTip } from "./home-screen.js";
+import { setupFullscreen } from "./fullscreen.js";
 import { ui } from "./ui.js";
 import { magazine } from "./magazine.js";
 import { createAimTracker } from "./aim.js";
@@ -98,6 +99,7 @@ const { tone, toggle, play, stopVoice } = gameAudio(
   voices,
 );
 const updateMagazine = magazine($("reload"), $("ammo"), play);
+setupFullscreen(window, $("fullscreen"), controls.signal, message);
 function reload() {
   if (paused() || (s.travel && s.ammo) || s.reload || s.ammo === 6) return;
   s.reload = reloadSeconds;
@@ -242,6 +244,7 @@ listen(window, "keydown", (e) => {
   }
   if (s.paused) return;
   if (e.code === "Space") {
+    if (e.target === $("fullscreen")) return;
     e.preventDefault();
     shoot();
   }

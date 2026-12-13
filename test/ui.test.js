@@ -1,7 +1,59 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { labels, languageFor } from "../src/ui.js";
+import { labels, languageFor, ui } from "../src/ui.js";
 import { createHomeTip, needsHomeTip } from "../src/home-screen.js";
+import { setupFullscreen } from "../src/fullscreen.js";
+import { readFileSync } from "node:fs";
+
+test("installed game requests full screen and allows a manual retry after fallback", async () => {
+  const manifest = JSON.parse(
+    readFileSync(
+      new URL("../public/site.webmanifest", import.meta.url),
+      "utf8",
+    ),
+  );
+  assert.equal(manifest.display, "fullscreen");
+  const mode = Object.assign(new EventTarget(), { matches: true });
+  const doc = Object.assign(new EventTarget(), {
+    fullscreenEnabled: true,
+    documentElement: {
+      requestFullscreen: () => Promise.reject(new Error("blocked")),
+    },
+  });
+  const win = {
+    document: doc,
+    navigator: { userAgent: "Android" },
+    matchMedia: () => mode,
+  };
+  const button = Object.assign(new EventTarget(), {
+    hidden: true,
+    classList: { toggle() {} },
+    setAttribute() {},
+  });
+  const controls = new AbortController();
+  const notices = [];
+  setupFullscreen(win, button, controls.signal, (text) => notices.push(text));
+  assert.equal(button.hidden, true);
+  mode.matches = false;
+  mode.dispatchEvent(new Event("change"));
+  assert.equal(button.hidden, false);
+  assert.equal(button.title, ui.enterScreen);
+  assert.deepEqual(notices, []);
+  button.dispatchEvent(new Event("click"));
+  await Promise.resolve();
+  assert.deepEqual(notices, [ui.screenError]);
+  assert.equal(button.hidden, false);
+  doc.fullscreenElement = doc.documentElement;
+  doc.dispatchEvent(new Event("fullscreenchange"));
+  assert.equal(button.title, ui.exitScreen);
+  doc.fullscreenElement = null;
+  doc.dispatchEvent(new Event("fullscreenchange"));
+  assert.equal(button.title, ui.enterScreen);
+  controls.abort();
+  mode.matches = true;
+  mode.dispatchEvent(new Event("change"));
+  assert.equal(button.hidden, false);
+});
 
 test("the first supported browser language wins, including regional preferences", () => {
   for (const [languages, expected] of [

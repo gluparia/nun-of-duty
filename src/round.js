@@ -24,24 +24,38 @@ const spots = [
 const exposure = 4;
 const reach = 0.87;
 
-function appearance(random, previous) {
+function appearance(random, previous, stage = 0) {
   const look = looks[Math.floor(random() * looks.length)];
-  // Guarantee an early encounter. Later gaps are uniformly 12–28
-  // appearances apart, averaging one zombie per 20 appearances.
+  // Preserve the early encounter and the opening 12–28 spawn gaps.
+  // Shorten the remaining wait on arrival without skipping a due zombie.
   const entry = previous ? 0.85 : 0;
+  const rate = Math.min(25, 5 + stage);
   let untilZombie;
   if (!previous) untilZombie = Math.floor(random() * 5);
-  else if (previous.zombie) untilZombie = 11 + Math.floor(random() * 17);
-  else untilZombie = previous.untilZombie - 1;
+  else if (previous.zombie) {
+    const gap = 12 + Math.floor(random() * 17);
+    untilZombie = Math.round((gap * 5) / rate) - 1;
+  } else {
+    untilZombie = Math.round(
+      ((previous.untilZombie - 1) * previous.rate) / rate,
+    );
+  }
   const zombie = untilZombie === 0;
-  const maxHits = zombie ? 2 + Math.floor(random() * 9) : 1;
-  // Tougher zombies leave time for more taps and, if needed, a reload.
+  const extra = Math.min(8, stage);
+  const base = zombie ? 2 + Math.floor(random() * 9) : 1;
+  const maxHits = zombie ? base + extra : 1;
+  // Leave time for each required reload, including a second one above 12 HP.
   const charge = zombie
-    ? 3.15 + 0.32 * (maxHits - 2) + (maxHits > 6 ? 0.95 : 0)
+    ? 3.15 +
+      0.32 * (base - 2) +
+      0.18 * extra +
+      Math.floor((maxHits - 1) / 6) * reloadSeconds
     : 0;
   return {
     look,
     zombie,
+    rate,
+    weave: zombie ? 0.72 + 0.06 * extra : 0,
     maxHits,
     remaining: maxHits,
     entry,
@@ -100,7 +114,7 @@ export function round(random = Math.random) {
 function next(s, random) {
   s.spot =
     (s.spot + 1 + Math.floor(random() * (spots.length - 1))) % spots.length;
-  s.nun = appearance(random, s.nun);
+  s.nun = appearance(random, s.nun, Math.floor(s.score / stagePoints));
   s.flinch = s.age = s.fall = s.recovery = 0;
 }
 
@@ -141,6 +155,11 @@ export function step(s, dt, random = Math.random) {
   }
 }
 
+function smooth(t) {
+  const u = Math.max(0, Math.min(1, t));
+  return u * u * (3 - 2 * u);
+}
+
 export function pose(s) {
   const [start, end, z] = spots[s.spot];
   const { entry, zombie, charge } = s.nun;
@@ -155,18 +174,26 @@ export function pose(s) {
   );
   // Rise behind the cover before moving sideways.
   const lateral = Math.max(0, (u - 0.26) / 0.74);
-  const mix = lateral * lateral * (3 - 2 * lateral);
+  const mix = smooth(lateral);
   const rise = Math.min(1, u * 1.4);
   const fall = Math.min(1, s.fall * 1.8);
   // Zombies clear the outer graves, then accelerate down the open path.
   const lane = zombie ? Math.max(-1.32, Math.min(1.32, end)) : end;
   const progress = zombie ? Math.max(0, Math.min(1, exposed / charge)) : 0;
   const travel = progress * (0.72 + 0.28 * progress);
+  const straight = (start + (lane - start) * mix) * (1 - travel);
+  // Clear cover before weaving. Blend back to a direct approach at contact.
+  // Both paths stay inside the open lane, including on the tightest turns.
+  const blend =
+    0.65 * smooth((progress - 0.15) / 0.24) * smooth((1 - progress) / 0.3);
+  const phase = (exposed - 0.24 * charge) * 3.2;
+  const swing = -Math.sign(lane) * s.nun.weave * blend;
   const run = Math.min(1, progress * 10) * (1 - fall);
   const gait = Math.sin(exposed * 12);
   const bounce = 0.035 * Math.abs(gait) * run;
   return {
-    x: (start + (lane - start) * mix) * (1 - travel),
+    x: straight * (1 - blend) + swing * Math.sin(phase),
+    turn: swing * Math.cos(phase),
     z: z + (-reach - z) * travel,
     y: -((1 - rise) ** 2) * 2.5 + bounce - fall * 0.45,
     stride: 4 * lateral * (1 - lateral) * (1 - fall),

@@ -4,7 +4,9 @@
 
 Survive the moonlit churchyard with three hearts and no time limit. Play starts when you aim or fire. Ordinary nuns retreat if you miss them. Red-eyed zombies charge toward you. Every zombie that reaches you takes one heart, and the run ends when you lose the last one.
 
-Each appearance randomly selects one of the ten characters in the [roster](src/roster.js). The first zombie appears at a random position among the first five nuns. Later zombies arrive 12–28 appearances apart, averaging one per 20 over long runs. This limits long stretches without a charge. Any look can become a zombie. Ordinary nuns take one hit. Zombies start with 2–10 hit points, shown above their heads. Tougher zombies give you more time to stop them. The six-shot magazine reloads automatically when empty, and reloading preserves damage.
+Each appearance randomly selects one of the ten characters in the [roster](src/roster.js). Any look can become a zombie. Ordinary nuns take one hit. Zombies show their remaining and maximum hit points above their heads. The six-shot magazine reloads automatically when empty, and reloading preserves damage.
+
+The interface uses the first English or Italian entry in the browser’s language preferences when the page loads. It defaults to English. The title and the 30 spoken Latin lines stay the same in both languages.
 
 ## The route
 
@@ -19,7 +21,13 @@ Each time the score crosses another 1,250 points, you take a short, accelerated 
 | 5,000 | Town | Dusk |
 | 6,250 | Cemetery | Midnight |
 
-The circuit repeats every 6,250 points. Score, hearts, ammo and the zombie schedule carry over. Reloads can finish in transit. Firing and aiming are suspended until the view settles, and the next character's scoring clock starts on arrival. Pause and portrait mode freeze the trip. Restart returns to the cemetery at zero points.
+The circuit repeats every 6,250 points. Score, hearts, ammo and difficulty carry over. Reloads can finish in transit. Firing and aiming are suspended until the view settles, and the next character's scoring clock starts on arrival. Pause and portrait mode freeze the trip. Restart returns to the cemetery at zero points and resets difficulty.
+
+## Zombie difficulty
+
+The first zombie appears at a random position among the first five nuns. In the opening cemetery, later zombies arrive 12–28 appearances apart, averaging one in 20. Each completed walk increases the target frequency by one percentage point, up to 25%. The game scales both new intervals and the remaining wait for a zombie. Rounding to whole appearances makes the rates approximate.
+
+Zombies start at 2–10 hit points. Each of the first eight walks adds one hit point to the range and widens the zigzag. At the second visit to the cemetery, zombies average about 10% of appearances and have 7–15 hit points. The maximum range is 10–18. Charges leave extra time for tougher zombies and each required reload. Zombies clear their cover, weave down the aisle and turn toward the player for the final approach. The visible model, its shadow and the hit test use the same position.
 
 ## Scoring
 
@@ -35,7 +43,9 @@ The crosshair turns red over the body and gold over the head. Body hits deal one
 - Drag on the scene to aim with a mouse or touchscreen. Tap or click anywhere on the playfield or press Space to fire at the centered crosshair. Releasing a drag won't fire.
 - Tap the cylinder beside the ammo counter or press R to reload early. The six indicators fill in sequence, and a final click signals that the 0.95-second reload is complete. Tap pause or press Escape to pause.
 
-The browser tab, Home Screen, rotation prompt, score badge and pause menu use the same gold Charmer emblem. In Safari on iPhone or iPad, choose **Share → Add to Home Screen** to save the game. If iOS keeps a previous icon, remove the old shortcut and add it again.
+The browser tab, Home Screen, rotation prompt, score badge and pause menu use the same gold Charmer emblem. In Safari, tap **Share** (under **•••** on some layouts), then **Add to Home Screen**. Turn on **Open as Web App** if available and tap **Add**. Open the game from the new icon to play without Safari’s toolbars. If iOS keeps a previous icon, remove the old shortcut and add it again.
+
+Before a run, iPhone Safari shows these steps in landscape if the visible page is at least 40 CSS pixels shorter than the screen’s short side. This estimates space lost to the toolbars. The tip responds to viewport changes and stays hidden in standalone and full-screen modes. **Play in Safari** dismisses it for the tab session, or for the page if storage is blocked. The tip never interrupts an active run.
 
 Switching apps pauses an active run. Tap Resume on return to restore sound. The mute setting persists when switching apps. Reduce Motion disables cylinder rotation, head bob and side-to-side sway during walks.
 

@@ -1,5 +1,7 @@
 import { loadVoices } from "./voices.js";
+import { localizePage, ui } from "./ui.js";
 export let cast, voices;
+localizePage(document);
 const alert = document.getElementById("error");
 export function report(message) {
   alert.textContent = message;
@@ -8,9 +10,7 @@ export function report(message) {
 const canvas = document.querySelector("canvas");
 if (!canvas.getContext("webgl2", { antialias: true, stencil: true })) {
   document.getElementById("hud").hidden = true;
-  report(
-    "WebGL 2 is unavailable. Enable hardware acceleration or use a compatible device.",
-  );
+  report(ui.noWebGL);
 } else {
   voices = loadVoices();
   import("./nun.js")
@@ -19,7 +19,7 @@ if (!canvas.getContext("webgl2", { antialias: true, stencil: true })) {
       return import("./main.js");
     })
     .catch((error) => {
-      report("Unable to load the game. Refresh to retry.");
+      report(ui.loadError);
       console.error(error);
     });
 }

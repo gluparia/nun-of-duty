@@ -133,6 +133,61 @@ test("explains missing WebGL", async ({ page }) => {
   await expect(page.getByRole("alert")).toContainText("WebGL 2 is unavailable");
 });
 
+test.describe("Italian interface", () => {
+  test.use({ locale: "it-IT" });
+
+  test("a short landscape view shows Home Screen help only in iPhone Safari", async ({
+    page,
+  }, info) => {
+    await freezeClock(page);
+    // Keep the screen fixed as the browser's toolbars reduce the viewport.
+    await page.addInitScript(() => {
+      Object.defineProperty(screen, "width", { value: 390 });
+      Object.defineProperty(screen, "height", { value: 844 });
+    });
+    await page.setViewportSize({ width: 390, height: 660 });
+    await page.goto("./");
+    test.skip(
+      await page.getByText(/WebGL 2 non disponibile/).isVisible(),
+      "WebGL unavailable",
+    );
+    await expect(page.locator("html")).toHaveAttribute("lang", "it");
+    await expect(page.locator("#rotate-title")).toHaveText(
+      "Ruota in orizzontale",
+    );
+    const tip = page.locator("#home-tip");
+    await expect(tip).toBeHidden();
+    const canvas = page.locator("canvas");
+    await expect(canvas).toHaveAttribute("data-orientation", "portrait", {
+      timeout: 30000,
+    });
+    await page.setViewportSize({ width: 844, height: 280 });
+    await page.clock.fastForward(100);
+    await expect(canvas).toHaveAttribute("data-orientation", "landscape");
+    if (info.project.name === "ios") {
+      await expect(tip).toBeVisible();
+      await expect(tip).toContainText("Aggiungi alla schermata Home");
+      expect(
+        await tip.evaluate((el) => el.scrollHeight <= el.clientHeight),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath("home-tip.png"),
+        scale: "css",
+      });
+      await tip.getByRole("button", { name: "Gioca in Safari" }).tap();
+      await page.setViewportSize({ width: 667, height: 245 });
+      await page.clock.fastForward(100);
+    }
+    await expect(tip).toBeHidden();
+    await expect(page.locator("#points span")).toHaveText("Punteggio");
+    await expect(page.locator("#ammo .empty")).toHaveCount(0);
+    await page.getByRole("button", { name: "Pausa" }).click();
+    await expect(page.locator("#menu h1")).toHaveText("In pausa");
+    await page.getByRole("button", { name: "Riprendi" }).click();
+    await expect(page.locator("#menu")).toBeHidden();
+  });
+});
+
 test("motion starts on the first tap on iOS and on load where supported", async ({
   page,
   browserName,

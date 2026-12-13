@@ -74,23 +74,20 @@
     <div id="hud">
       <div id="points">
         <img class="badge" alt="" src="/icon-192.png?v=charmer" />
-        <div><span>Score</span><strong id="score">000000</strong></div>
+        <div>
+          <span data-copy="score"></span><strong id="score">000000</strong>
+        </div>
       </div>
-      <div id="hearts" role="img" aria-label="3 of 3 hearts">
+      <div id="hearts" role="img">
         <svg><use href="#heart" /></svg>
         <svg><use href="#heart" /></svg>
         <svg><use href="#heart" /></svg>
       </div>
       <nav>
-        <button
-          id="sound"
-          title="Toggle sound"
-          aria-label="Toggle sound"
-          aria-pressed="true"
-        >
+        <button id="sound" aria-pressed="true">
           <svg><use href="#audio" /></svg>
         </button>
-        <button id="pause" title="Pause" aria-label="Pause">
+        <button id="pause">
           <svg><use href="#pauseIcon" /></svg>
         </button>
       </nav>
@@ -99,7 +96,7 @@
       <div id="health" hidden></div>
       <div id="notice" role="status"></div>
       <div id="mag">
-        <button id="reload" title="Reload (R)" aria-label="Reload">
+        <button id="reload">
           <svg viewBox="0 0 64 64" aria-hidden="true">
             <path
               d="M8 20A27 27 0 0 1 51 13L42 13M51 13L51 4M56 44A27 27 0 0 1 13 51L22 51M13 51L13 60"
@@ -145,25 +142,54 @@
           />
         </g>
       </svg>
-      <h2 id="rotate-title">Turn to landscape</h2>
-      <p>Rotate your device or widen the window to play.</p>
+      <h2 id="rotate-title" data-copy="rotate"></h2>
+      <p data-copy="rotateHelp"></p>
     </aside>
     <dialog id="menu">
       <div class="game-title">
         <img alt="" src="/icon-192.png?v=charmer" /> Nun of duty
       </div>
-      <h1>Paused</h1>
+      <h1 data-copy="paused"></h1>
       <p id="result"></p>
-      <p>
-        Stop zombies before they take a heart. Faster kills earn more. Headshots
-        deal 2–4 damage and double kill points.
-      </p>
-      <p>
-        Drag or tilt to aim. Tap or press Space to fire. Tap the cylinder or
-        press R to reload.
-      </p>
-      <button id="resume">Resume</button>
-      <button id="restart">Restart</button>
+      <p data-copy="rules"></p>
+      <p data-copy="controls"></p>
+      <button id="resume" data-copy="resume"></button>
+      <button id="restart" data-copy="restart"></button>
+    </dialog>
+    <dialog
+      id="home-tip"
+      aria-labelledby="home-title"
+      aria-describedby="home-reason"
+    >
+      <h2 id="home-title" data-copy="fullScreen"></h2>
+      <p id="home-reason" data-copy="reason"></p>
+      <ol>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 9H5v13h14V9h-3M12 15V2m-4 4 4-4 4 4" />
+          </svg>
+          <span data-copy="share"></span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="4" />
+            <path d="M7 12h10M12 7v10" />
+          </svg>
+          <span data-copy="addHome"></span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="1" y="6" width="22" height="12" rx="6" />
+            <circle cx="17" cy="12" r="3.5" fill="currentColor" stroke="none" />
+          </svg>
+          <span data-copy="webApp"></span>
+        </li>
+        <li>
+          <img alt="" src="/icon-192.png?v=charmer" />
+          <span data-copy="launch"></span>
+        </li>
+      </ol>
+      <button data-copy="playHere"></button>
     </dialog>
     <script type="module" src="/src/start.js"></script>
   </body>

@@ -1,7 +1,7 @@
 import type { createLoop } from './loop.ts'
 
 export function manageLifecycle(canvas: HTMLCanvasElement, loop: ReturnType<typeof createLoop>,
-  resize: () => void, release: () => void, message: (text: string) => void,
+  resize: () => void, release: () => void, onContextChange: (lost: boolean) => void,
   portrait: () => boolean) {
   const controller = new AbortController()
   const options = { signal: controller.signal }
@@ -21,13 +21,13 @@ export function manageLifecycle(canvas: HTMLCanvasElement, loop: ReturnType<type
     event.preventDefault()
     lost = true
     sync()
-    message('Graphics paused. Waiting for WebGL to recover…')
+    onContextChange(lost)
   }, options)
   // Three registers its internal restoration listener before this one.
   canvas.addEventListener('webglcontextrestored', () => {
     lost = false
     resize()
-    message('')
+    onContextChange(lost)
     sync()
   }, options)
   window.addEventListener('pagehide', event => {

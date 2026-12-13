@@ -1,3 +1,5 @@
+import { ui } from "./ui.js";
+
 // iPadOS can use a desktop user agent. Don't probe iOS permission outside
 // a gesture: some WebKit versions return "denied" instead of throwing.
 function isAppleTouchDevice(nav) {
@@ -25,7 +27,7 @@ export function startMotion(target, signal, onMotion, notify) {
   }
 
   function waitForTap() {
-    notify("Tap anywhere to enable tilt", 0);
+    notify(ui.tilt, 0);
     target.addEventListener("touchend", onTap, options);
     target.addEventListener("click", onTap, options);
   }
@@ -53,18 +55,12 @@ export function startMotion(target, signal, onMotion, notify) {
       if (signal.aborted) return;
       if (!fromGesture && error?.name === "NotAllowedError")
         return waitForTap();
-      notify("Couldn’t request motion access. Drag to aim.", 5000);
+      notify(ui.motionError, 5000);
       return;
     }
     if (signal.aborted) return;
     if (permission === "granted") listen();
-    else
-      notify(
-        appleTouch
-          ? "Motion access blocked. Check Safari’s site settings or drag to aim."
-          : "Motion access denied. Drag to aim.",
-        6000,
-      );
+    else notify(appleTouch ? ui.blocked : ui.denied, 6000);
   }
 
   if (typeof sensor?.requestPermission !== "function") return listen();

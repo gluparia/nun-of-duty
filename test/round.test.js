@@ -6,6 +6,8 @@ import {
   pose,
   hit,
   killPoints,
+  route,
+  stagePoints,
   reloadSeconds,
   travelSeconds,
 } from "../src/round.js";
@@ -114,7 +116,7 @@ test("each look can appear as an ordinary nun or a zombie", () => {
   }
 });
 
-test("zombies appear by the fifth spawn and at intervals averaging 20 thereafter", () => {
+test("the opening cemetery guarantees an early zombie and then averages one in 20", () => {
   const state = { ...round(() => 0.999), running: true };
   for (let i = 0; i < 4; i++) {
     assert.equal(state.nun.zombie, false);
@@ -123,6 +125,7 @@ test("zombies appear by the fifth spawn and at intervals averaging 20 thereafter
   assert.equal(state.nun.zombie, true);
   let total = 0;
   for (let gap = 12; gap <= 28; gap++) {
+    state.score = 0; // Keep all 17 samples in the opening stage.
     step(state, 1);
     for (let i = 0; i < 5; i++) hit(state, true);
     step(
@@ -144,6 +147,75 @@ test("zombies can need every hit count from two through ten", () => {
   for (let n = 2; n <= 10; n++) {
     const { nun } = round(rolls(0, 0, (n - 1.5) / 9));
     assert.equal(nun.remaining, n);
+  }
+});
+
+function onArrival(stage, roll) {
+  const s = round(rolls(0, 0.2));
+  s.running = true;
+  s.place = (stage - 1) % route.length;
+  s.score = stage * stagePoints - 100;
+  hit(s);
+  assert.equal(s.travel.destination, stage % route.length);
+  step(s, travelSeconds, rolls(0.5, 0.3, roll));
+  assert.ok(s.nun.zombie);
+  return s;
+}
+
+test("zombie health and frequency rise across the cemetery loop, with limits and a fresh restart", () => {
+  let lastGap = 20;
+  for (let stage = 1; stage <= 20; stage++) {
+    const extra = Math.min(8, stage);
+    const weak = onArrival(stage, 0);
+    const strong = onArrival(stage, 0.999);
+    assert.equal(weak.nun.maxHits, 2 + extra);
+    assert.equal(strong.nun.remaining, 10 + extra);
+    assert.equal(strong.nun.rate, 5 + stage);
+    let sum = 0;
+    for (let i = 0; i < 17; i++) {
+      const s = structuredClone(weak);
+      step(s, s.nun.entry);
+      while (!s.fall) hit(s);
+      step(s, 1.2, rolls(0, 0.7, (i + 0.5) / 17));
+      assert.equal(s.nun.remaining, 1);
+      sum += 1 + s.nun.untilZombie;
+    }
+    assert.ok(sum / 17 < lastGap);
+    lastGap = sum / 17;
+  }
+  assert.equal(lastGap, 4);
+  assert.equal(onArrival(100, 0.999).nun.maxHits, 18);
+  assert.equal(onArrival(100, 0.999).nun.rate, 25);
+  const fresh = round(() => 0);
+  assert.equal(fresh.nun.rate, 5);
+  assert.equal(fresh.nun.maxHits, 2);
+});
+
+test("a scene change shortens an existing long wait for a zombie", () => {
+  const s = { ...round(() => 0.5), score: stagePoints - 100, running: true };
+  s.nun.untilZombie = 19;
+  hit(s);
+  step(s, travelSeconds, () => 0.5);
+  assert.equal(s.nun.untilZombie, 15);
+});
+
+test("zombies weave inside the path from both sides and converge on the player", () => {
+  for (const s of [round(() => 0), onArrival(5, 0.99), onArrival(20, 0)]) {
+    for (let spot = 0; spot < 8; spot++) {
+      s.spot = spot;
+      const track = [];
+      for (let i = 0; i <= 100; i++) {
+        s.age = s.nun.entry + (s.nun.charge * i) / 100;
+        const p = pose(s);
+        assert.ok(Math.abs(p.x) <= 1.321);
+        if (i) assert.ok(p.z > track[i - 1].z);
+        track.push(p);
+      }
+      const xs = track.map((p) => p.x);
+      assert.ok(Math.min(...xs) < -0.1 && Math.max(...xs) > 0.1);
+      assert.ok(Math.abs(xs.at(-1)) < 0.001);
+      assert.equal(Math.abs(track[0].turn), 0);
+    }
   }
 });
 

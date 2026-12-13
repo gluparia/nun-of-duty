@@ -354,8 +354,107 @@ dialog button:focus-visible {
   outline-offset: 2px;
 }
 #resume,
+#home-tip button,
 #resume[hidden] + #restart {
   background: #9d1621;
+}
+#home-tip {
+  box-sizing: border-box;
+  width: min(436px, 82vw);
+  max-height: calc(100dvh - 12px - env(safe-area-inset-bottom));
+  padding: clamp(8px, 4dvh, 20px) clamp(12px, 4vw, 28px);
+  font-size: clamp(16px, 5.4dvh, 19px);
+}
+#home-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font:
+    700 clamp(20px, 7.8dvh, 28px)/1.1 Cinzel,
+    serif;
+  color: var(--gold);
+}
+#home-title::before,
+#home-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--gold));
+}
+#home-title::after {
+  transform: rotate(180deg);
+}
+#home-reason {
+  margin: 3px auto 0;
+  font-size: inherit;
+}
+#home-tip ol {
+  display: grid;
+  gap: clamp(2px, 1.5dvh, 8px);
+  width: max-content;
+  max-width: 100%;
+  margin: clamp(6px, 3.5dvh, 16px) auto;
+  padding: 0;
+  text-align: left;
+  line-height: 1.15;
+  list-style: none;
+}
+#home-tip li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#home-tip :is(svg, img) {
+  width: clamp(18px, 7.6dvh, 26px);
+  height: auto;
+  flex: none;
+  color: var(--gold);
+}
+#home-tip img {
+  border-radius: 50%;
+}
+#home-tip b {
+  color: var(--gold);
+  font-weight: inherit;
+}
+#home-tip button {
+  width: 100%;
+  margin: 0;
+  min-height: 44px;
+}
+@media (max-height: 236px) {
+  #home-reason {
+    display: none;
+  }
+  #home-tip ol {
+    gap: 2px;
+  }
+}
+@media (max-height: 265px) {
+  #menu {
+    padding-block: 6px;
+  }
+  #menu p {
+    line-height: 1.1;
+  }
+}
+@media (max-height: 236px) and (min-width: 540px) {
+  #menu .game-title {
+    display: inline-flex;
+    gap: 6px;
+    vertical-align: middle;
+    font-size: 14px;
+  }
+  #menu .game-title img {
+    width: 30px;
+  }
+  #menu h1 {
+    font-size: 18px;
+  }
+  #menu p {
+    margin-block: 4px;
+  }
 }
 [hidden] {
   display: none;

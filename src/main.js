@@ -1,4 +1,6 @@
 import { gameAudio } from "./audio.js";
+import { createHomeTip } from "./home-screen.js";
+import { ui } from "./ui.js";
 import { magazine } from "./magazine.js";
 import { createAimTracker } from "./aim.js";
 import { startMotion } from "./motion.js";
@@ -29,7 +31,8 @@ let s = round(),
   contact = null,
   timeout;
 const tracker = createAimTracker();
-const paused = () => portrait() || s.paused || document.hidden;
+const homeTip = $("home-tip");
+const paused = () => portrait() || homeTip.open || s.paused || document.hidden;
 const blocked = () => paused() || s.travel;
 const players = new T.Group(),
   camera = new T.PerspectiveCamera(71, 1, 0.04, 125);
@@ -77,7 +80,7 @@ function target() {
 function hud() {
   $("score").textContent = String(s.score).padStart(6, "0");
   const hearts = $("hearts");
-  hearts.setAttribute("aria-label", s.hearts + " of 3 hearts");
+  hearts.setAttribute("aria-label", ui.hearts(s.hearts));
   Array.from(hearts.children).forEach((el, i) =>
     el.classList.toggle("empty", i >= s.hearts),
   );
@@ -103,10 +106,10 @@ function reload() {
 function reward(points, headshot, damage) {
   const el = $("reward");
   for (const animation of el.getAnimations()) animation.cancel();
-  $("bonus").textContent = headshot ? "Headshot ×2" : "";
+  $("bonus").textContent = headshot ? ui.headshot : "";
   $("earned").textContent = points ? "+" + points : "";
   // Keep nonlethal feedback below the reticle, clear of the health counter.
-  if (!points) $("bonus").textContent = "Headshot · " + damage + " damage";
+  if (!points) $("bonus").textContent = ui.damage(damage);
   el.animate(
     [
       { opacity: 1, top: points ? "40%" : "65%" },
@@ -160,16 +163,16 @@ $("sound").onclick = () => {
     muted ? "#silent" : "#audio",
   );
 };
-const menu = document.querySelector("dialog");
+const menu = $("menu");
 function pause() {
   if (s.paused) return;
   stopVoice();
   s.paused = true;
   drag = null;
-  menu.querySelector("h1").textContent = s.hearts ? "Paused" : "Game over";
-  $("result").textContent = "Score  " + s.score;
+  menu.querySelector("h1").textContent = s.hearts ? ui.paused : ui.gameOver;
+  $("result").textContent = ui.score + "  " + s.score;
   $("resume").hidden = !s.hearts;
-  $("restart").textContent = s.hearts ? "Restart" : "Play again";
+  $("restart").textContent = s.hearts ? ui.restart : ui.again;
   if (!portrait()) menu.showModal();
 }
 function resume() {
@@ -231,7 +234,7 @@ function endDrag(e) {
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
   listen(canvas, event, endDrag);
 listen(window, "keydown", (e) => {
-  if (e.repeat || portrait()) return;
+  if (e.repeat || portrait() || homeTip.open) return;
   if (e.key === "Escape" && !s.paused) {
     e.preventDefault();
     pause();
@@ -255,7 +258,7 @@ function aimWithMotion(e) {
   if (!result) return;
   if (!tilt) {
     tilt = true;
-    message("Move your phone to aim");
+    message(ui.aim);
   }
   aimX = result.yaw;
   aimY = result.pitch;
@@ -329,39 +332,41 @@ function cleanup() {
   view.dispose();
 }
 let initialized = false;
+const updateHomeTip = createHomeTip(window, homeTip, controls.signal, orient);
 function orient() {
   const orientation = portrait() ? "portrait" : "landscape";
-  if (canvas.dataset.orientation === orientation) return;
-  canvas.dataset.orientation = orientation;
-  drag = null;
-  tracker.reset();
-  aimX = yaw;
-  aimY = pitch;
-  if (portrait()) {
-    stopVoice();
-    menu.close();
-    return;
+  if (canvas.dataset.orientation !== orientation) {
+    canvas.dataset.orientation = orientation;
+    drag = null;
+    tracker.reset();
+    aimX = yaw;
+    aimY = pitch;
+    if (portrait()) {
+      stopVoice();
+      menu.close();
+    } else if (s.paused && !menu.open) menu.showModal();
   }
-  if (s.paused && !menu.open) menu.showModal();
-  if (!initialized) {
+  // Toolbars can finish resizing after the orientation change. Never
+  // interrupt a run or an in-progress gesture to display the tip.
+  updateHomeTip(!s.running && !s.paused && !drag && !portrait());
+  if (!initialized && !portrait() && !homeTip.open) {
     initialized = true;
     message(
-      navigator.maxTouchPoints || "ontouchstart" in window
-        ? "Drag to aim · Tap anywhere to fire"
-        : "Drag to aim · Click to fire",
+      navigator.maxTouchPoints || "ontouchstart" in window ? ui.tap : ui.click,
       4300,
     );
     startMotion(window, controls.signal, aimWithMotion, message);
   }
 }
 listen(window, "resize", orient);
+if (window.visualViewport) listen(window.visualViewport, "resize", orient);
 orient();
 const dispose = manageLifecycle(
   canvas,
   loop,
   view.resize,
   cleanup,
-  report,
+  (lost) => report(lost ? ui.recovery : ""),
   portrait,
 );
 import.meta.hot?.dispose(dispose);

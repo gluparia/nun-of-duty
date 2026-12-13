@@ -1,0 +1,109 @@
+export function languageFor(nav) {
+  const choices = nav?.languages?.length ? nav.languages : [nav?.language];
+  for (const locale of choices) {
+    const language = locale?.toLowerCase().split("-")[0];
+    if (language === "it" || language === "en") return language;
+  }
+  return "en";
+}
+
+export const labels = {
+  en: {
+    score: "Score",
+    hearts: (count) => count + " of 3 hearts",
+    sound: "Toggle sound",
+    pause: "Pause",
+    reload: "Reload",
+    rotate: "Turn to landscape",
+    rotateHelp: "Rotate your device or widen the window to play.",
+    paused: "Paused",
+    gameOver: "Game over",
+    resume: "Resume",
+    restart: "Restart",
+    again: "Play again",
+    rules:
+      "Stop zombies before they take a heart. Faster kills earn more. Headshots deal 2–4 damage and double kill points.",
+    controls:
+      "Drag or tilt to aim. Tap or press Space to fire. Tap the cylinder or press R to reload.",
+    headshot: "Headshot ×2",
+    damage: (amount) => "Headshot · " + amount + " damage",
+    aim: "Move your phone to aim",
+    tap: "Drag to aim · Tap anywhere to fire",
+    click: "Drag to aim · Click to fire",
+    tilt: "Tap anywhere to enable tilt",
+    motionError: "Couldn’t request motion access. Drag to aim.",
+    blocked:
+      "Motion access blocked. Check Safari’s site settings or drag to aim.",
+    denied: "Motion access denied. Drag to aim.",
+    noWebGL:
+      "WebGL 2 is unavailable. Enable hardware acceleration or use a compatible device.",
+    recovery: "Graphics paused. Waiting for WebGL to recover…",
+    loadError: "Unable to load the game. Refresh to retry.",
+    fullScreen: "Play full screen",
+    reason: "Safari’s toolbars leave less room to play.",
+    share: "Tap <b>Share</b> in Safari. If it’s hidden, tap <b>•••</b> first.",
+    addHome: "Tap <b>Add to Home Screen</b>.",
+    webApp: "Turn on <b>Open as Web App</b> if shown. Tap <b>Add</b>.",
+    launch: "Open <b>Nun of Duty</b> from your Home Screen.",
+    playHere: "Play in Safari",
+  },
+  it: {
+    score: "Punteggio",
+    hearts: (count) => (count === 1 ? "1 cuore su 3" : count + " cuori su 3"),
+    sound: "Attiva o disattiva l’audio",
+    pause: "Pausa",
+    reload: "Ricarica",
+    rotate: "Ruota in orizzontale",
+    rotateHelp: "Ruota il dispositivo o allarga la finestra per giocare.",
+    paused: "In pausa",
+    gameOver: "Partita finita",
+    resume: "Riprendi",
+    restart: "Ricomincia",
+    again: "Gioca ancora",
+    rules:
+      "Ferma le suore zombie prima che ti tolgano un cuore. Più sei veloce, più punti ottieni. Un colpo alla testa infligge 2–4 danni e raddoppia i punti dell’uccisione.",
+    controls:
+      "Trascina o inclina per mirare. Tocca o premi Spazio per sparare. Tocca il tamburo o premi R per ricaricare.",
+    headshot: "Colpo alla testa ×2",
+    damage: (amount) => "Colpo alla testa · " + amount + " danni",
+    aim: "Muovi il telefono per mirare",
+    tap: "Trascina per mirare · Tocca ovunque per sparare",
+    click: "Trascina per mirare · Fai clic per sparare",
+    tilt: "Tocca per attivare i controlli di movimento",
+    motionError:
+      "Impossibile richiedere l’accesso al movimento. Trascina per mirare.",
+    blocked:
+      "Accesso al movimento bloccato. Controlla le impostazioni del sito in Safari o trascina per mirare.",
+    denied: "Accesso al movimento negato. Trascina per mirare.",
+    noWebGL:
+      "WebGL 2 non disponibile. Attiva l’accelerazione hardware o usa un dispositivo compatibile.",
+    recovery: "Grafica in pausa. Attendi il ripristino di WebGL…",
+    loadError:
+      "Impossibile caricare il gioco. Ricarica la pagina per riprovare.",
+    fullScreen: "Gioca a tutto schermo",
+    reason: "Le barre di Safari riducono lo spazio di gioco.",
+    share:
+      "In Safari tocca <b>Condividi</b>. Se non lo vedi, tocca <b>•••</b>.",
+    addHome: "Tocca <b>Aggiungi alla schermata Home</b>.",
+    webApp:
+      "Attiva <b>Apri come app web</b> se presente. Tocca <b>Aggiungi</b>.",
+    launch: "Apri <b>Nun of Duty</b> dalla schermata Home.",
+    playHere: "Gioca in Safari",
+  },
+};
+
+const language = languageFor(globalThis.navigator);
+export const ui = labels[language];
+
+export function localizePage(doc) {
+  doc.documentElement.lang = language;
+  // Only the fixed, bundled instructions contain markup for emphasis.
+  for (const el of doc.querySelectorAll("[data-copy]"))
+    el.innerHTML = ui[el.dataset.copy];
+  for (const key of ["sound", "pause", "reload"]) {
+    const button = doc.getElementById(key);
+    button.setAttribute("aria-label", ui[key]);
+    button.title = ui[key] + (key === "reload" ? " (R)" : "");
+  }
+  doc.getElementById("hearts").setAttribute("aria-label", ui.hearts(3));
+}

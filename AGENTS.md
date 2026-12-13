@@ -1,6 +1,6 @@
-# Working on 3d-game
+# Working on Nun of duty
 
-- Start from the current GitHub branch and inspect local changes. GitHub is authoritative. Never develop against an independent Sites fork.
+- Use [gluparia/nun-of-duty](https://github.com/gluparia/nun-of-duty) as the authoritative repository. Start from the current GitHub branch and inspect local changes. Release from `main`. Never develop against an independent Sites fork.
 - Before committing in a new checkout, check both Git identities as described in [Commit privacy](README.md#commit-privacy). Use the matching GitHub noreply address for your own commits. Keep pre-cleanup history, including the old Sites branch, out of GitHub.
 - Keep initialization, scene state, rendering, timing, input, configuration and lifecycle separate. Prefer small functions. Release Three.js resources and remove listeners on teardown.
 - Target current Safari, Chrome, Edge and Firefox where available. Give iOS and Android equal priority. Test portrait and landscape on phones, tablets and desktops. Keep input device independent.

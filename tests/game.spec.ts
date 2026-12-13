@@ -57,6 +57,11 @@ test("portrait pauses play and landscape fills the viewport and restores WebGL",
       .toBeLessThan(0.02);
     if (portrait) {
       await expect(page.locator("#rotate")).toContainText("Turn to landscape");
+      const mark = page.locator("#rotate .phone image");
+      await expect(mark).toBeVisible();
+      expect(await mark.getAttribute("href")).toEqual(
+        await page.locator("#menu img").getAttribute("src"),
+      );
       await page.keyboard.press("Space");
       await page.mouse.click(80, 130);
       await expect(page.locator("#ammo .empty")).toHaveCount(0);
@@ -93,6 +98,10 @@ test("portrait pauses play and landscape fills the viewport and restores WebGL",
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await expect(page.getByRole("dialog")).toContainText("Nun of duty");
+  await expect(page.locator("#menu .game-title")).toBeVisible();
+  await expect(page.locator("#menu img")).toHaveJSProperty("naturalWidth", 192);
+  await expect(page.locator("#menu img")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("pause.png"), scale: "css" });
   await page.evaluate(() => {
     Reflect.deleteProperty(document, "hidden");
     document.dispatchEvent(new Event("visibilitychange"));

@@ -1,14 +1,15 @@
 import { gameAudio } from "./audio.js";
+import { magazine } from "./magazine.js";
 import { createAimTracker } from "./aim.js";
 import { startMotion } from "./motion.js";
-import { report, cast } from "./start.js";
+import { report, cast, voices } from "./start.js";
 import { createRenderer } from "./renderer.ts";
 import { createLoop } from "./loop.ts";
 import { manageLifecycle } from "./lifecycle.ts";
 import * as T from "three";
 import { journey, releaseTree } from "./journey";
 import { shadow } from "./yard";
-import { round, step, pose, hit } from "./round";
+import { round, step, pose, hit, reloadSeconds } from "./round";
 import { soft, rand } from "./model";
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector("canvas");
@@ -80,10 +81,7 @@ function hud() {
   Array.from(hearts.children).forEach((el, i) =>
     el.classList.toggle("empty", i >= s.hearts),
   );
-  Array.from($("ammo").children).forEach((el, i) =>
-    el.classList.toggle("empty", i >= s.ammo),
-  );
-  $("reload").classList.toggle("loading", s.reload > 0);
+  updateMagazine(s);
 }
 function message(text, duration = 2400) {
   $("notice").textContent = text;
@@ -91,25 +89,31 @@ function message(text, duration = 2400) {
   if (text && duration)
     timeout = setTimeout(() => ($("notice").textContent = ""), duration);
 }
-const { tone, toggle } = gameAudio(window, controls.signal);
+const { tone, toggle, play, stopVoice } = gameAudio(
+  window,
+  controls.signal,
+  voices,
+);
+const updateMagazine = magazine($("reload"), $("ammo"), play);
 function reload() {
   if (paused() || (s.travel && s.ammo) || s.reload || s.ammo === 6) return;
-  s.reload = 0.95;
-  tone(260, 88, 0.16, 0.13, "square");
+  s.reload = reloadSeconds;
   hud();
 }
-function reward(points, headshot) {
+function reward(points, headshot, damage) {
   const el = $("reward");
   for (const animation of el.getAnimations()) animation.cancel();
   $("bonus").textContent = headshot ? "Headshot ×2" : "";
   $("earned").textContent = points ? "+" + points : "";
+  // Keep nonlethal feedback below the reticle, clear of the health counter.
+  if (!points) $("bonus").textContent = "Headshot · " + damage + " damage";
   el.animate(
     [
-      { opacity: 1, top: "40%" },
-      { opacity: 1, top: "36%", offset: 0.5 },
-      { opacity: 0, top: "31%" },
+      { opacity: 1, top: points ? "40%" : "65%" },
+      { opacity: 1, top: points ? "36%" : "62%", offset: 0.5 },
+      { opacity: 0, top: points ? "31%" : "58%" },
     ],
-    points ? 830 : 430,
+    points ? 830 : 610,
   );
 }
 function loseHeart() {
@@ -126,12 +130,14 @@ function shoot() {
   s.ammo--;
   kick = 0.038;
   $("reticle").firstElementChild.animate([{ scale: 1.22 }, { scale: 1 }], 180);
-  tone(190, 29, 0.29, 0.48, "triangle");
-  tone(780, 49, 0.14, 0.18, "sawtooth");
+  play("shot");
   // Use exactly the result displayed by the most recently rendered frame.
   if (contact) {
+    const before = s.nun.remaining;
     const points = hit(s, contact.headshot);
-    if (points || contact.headshot) reward(points, contact.headshot);
+    play(contact.headshot ? "critical" : "impact", 0.075);
+    if (points || contact.headshot)
+      reward(points, contact.headshot, before - s.nun.remaining);
     if (points) {
       places.preload(s);
       if (s.travel) {
@@ -139,12 +145,8 @@ function shoot() {
         aimX = yaw;
         aimY = pitch;
       }
-      tone(1190, 1110, 0.71, 0.105);
-    } else {
-      tone(360, 180, 0.18, 0.15);
+      contact = null;
     }
-    if (contact.headshot) tone(1680, 2040, 0.25, 0.095);
-    if (points) contact = null;
   }
   if (!s.ammo) reload();
   hud();
@@ -161,6 +163,7 @@ $("sound").onclick = () => {
 const menu = document.querySelector("dialog");
 function pause() {
   if (s.paused) return;
+  stopVoice();
   s.paused = true;
   drag = null;
   menu.querySelector("h1").textContent = s.hearts ? "Paused" : "Game over";
@@ -274,9 +277,9 @@ function draw(dt) {
   if (previous !== s.nun) cast.select(s.nun);
   if (hearts !== s.hearts || (loading && !s.reload)) {
     if (hearts !== s.hearts) loseHeart();
-    if (loading && !s.reload) tone(470, 170, 0.12, 0.1, "square");
+    if (loading && !s.reload) play("latch");
     hud();
-  }
+  } else if (loading) updateMagazine(s);
   const pos = pose(s);
   cast.update(pos, clock, s.flinch, s.nun.zombie);
   shade.visible = pos.visible;
@@ -335,6 +338,7 @@ function orient() {
   aimX = yaw;
   aimY = pitch;
   if (portrait()) {
+    stopVoice();
     menu.close();
     return;
   }

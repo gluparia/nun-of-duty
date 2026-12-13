@@ -8,11 +8,11 @@ test("a full run visits every place twice, including milestones crossed by a hea
   const s = { ...round(random), running: true, hearts: 2, ammo: 3 };
   const stops = [];
   let previous = 0;
-  while (s.score < 20000) {
+  while (s.score < 12500) {
     if (!pose(s).visible) step(s, 0.9, random);
-    const points = hit(s, true);
+    const points = hit(s, true, random);
     if (!points) continue;
-    const crossed = Math.floor(previous / 2000) !== Math.floor(s.score / 2000);
+    const crossed = Math.floor(previous / 1250) !== Math.floor(s.score / 1250);
     assert.equal(!!s.travel, crossed);
     previous = s.score;
     const before = s.nun;
@@ -38,11 +38,12 @@ test("a walk can pause at an exact milestone, finish reloading and retain the zo
   const s = {
     ...round(random),
     running: true,
-    score: 1900,
+    score: 1150,
     ammo: 0,
     reload: 0.95,
   };
   assert.equal(hit(s), 100);
+  assert.equal(s.score, 1250);
   step(s, 1.2);
   assert.equal(s.ammo, 6);
   assert.equal(s.place, 0);

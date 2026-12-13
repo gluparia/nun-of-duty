@@ -7,8 +7,9 @@ export const route = [
   { id: "garden", title: "Garden", time: "Afternoon" },
   { id: "town", title: "Town", time: "Dusk" },
 ];
-export const stagePoints = 2000;
+export const stagePoints = 1250;
 export const travelSeconds = 4.4;
+export const reloadSeconds = 0.95;
 // Hiding place, exposed position, depth.
 const spots = [
   [3.17, 1.02, -6.23],
@@ -54,9 +55,16 @@ export function killPoints(seconds, headshot) {
   return headshot ? base * 2 : base;
 }
 
-export function hit(s, headshot = false) {
+function headshotDamage(roll) {
+  if (roll < 0.6) return 2;
+  if (roll < 0.9) return 3;
+  return 4;
+}
+
+export function hit(s, headshot = false, random = Math.random) {
   if (!s.hearts || s.paused || s.fall || !pose(s).visible) return 0;
-  s.nun.remaining = Math.max(0, s.nun.remaining - (headshot ? 2 : 1));
+  const damage = headshot ? headshotDamage(random()) : 1;
+  s.nun.remaining = Math.max(0, s.nun.remaining - damage);
   if (s.nun.remaining > 0) {
     s.flinch = 0.22;
     return 0;

@@ -104,30 +104,9 @@ nav {
   gap: 12px;
 }
 .badge {
-  display: grid;
-  place-items: center;
   width: 54px;
   height: 54px;
-  position: relative;
-  color: var(--gold);
-}
-.badge:before,
-.badge:after {
-  content: "";
-  position: absolute;
-  border: 1px solid #dcb472;
-  inset: 6px;
-  transform: rotate(45deg);
-  background: #151624bb;
-  z-index: -1;
-}
-.badge:after {
-  inset: 10px;
-  border-color: #dcb47263;
-}
-.badge svg {
-  width: 70%;
-  height: 70%;
+  border-radius: 50%;
   filter: drop-shadow(0 2px 2px black);
 }
 #points span {
@@ -223,12 +202,37 @@ i.empty {
   opacity: 0.26;
   filter: grayscale(1);
 }
-.loading svg {
-  animation: spin 0.95s linear infinite;
+#reload {
+  width: calc(var(--small) + 10px);
+  height: calc(var(--small) + 10px);
+  color: var(--gold);
 }
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+#reload svg {
+  width: 88%;
+  height: 88%;
+}
+#reload.loading {
+  background: #261c20;
+  box-shadow:
+    0 0 12px #ffad5259,
+    inset 0 0 8px #d385436e;
+}
+#cylinder {
+  transform-origin: center;
+}
+#rounds .empty {
+  fill: #060914;
+  stroke: #948377;
+}
+#ammo i:not(.empty) {
+  transition:
+    opacity 80ms,
+    transform 80ms ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #reload.loading + #ammo .empty {
+    transform: translateY(7px);
+    opacity: 0.1;
   }
 }
 #reticle,
@@ -299,30 +303,44 @@ i.empty {
   background: #080b15cc;
 }
 dialog {
-  width: min(350px, 70vw);
+  width: min(370px, 76vw);
   background: #0b1020f7;
   color: inherit;
   text-align: center;
   border: 1px solid var(--gold);
-  padding: 2rem;
+  padding: clamp(16px, 3vh, 32px);
   box-shadow: 0 14px 55px #000c;
+  touch-action: pan-y;
 }
 dialog::backdrop {
   background: #08091691;
   backdrop-filter: blur(4px);
 }
-dialog svg {
-  width: 46px;
-  height: 46px;
-  color: var(--gold);
+dialog .game-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+dialog .game-title img {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
 }
 dialog p {
-  line-height: 1.45;
+  line-height: 1.35;
+  margin: 12px auto;
+  text-wrap: balance;
   color: #d5daeb;
 }
+#result {
+  color: var(--gold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
 h1 {
-  margin: 0.3em 0;
-  font: 700 30px Cinzel;
+  margin: 8px 0 0;
+  font: 700 30px/1.1 Cinzel;
 }
 dialog button {
   width: 100%;
@@ -330,6 +348,10 @@ dialog button {
   text-transform: uppercase;
   letter-spacing: 2px;
   margin-top: 12px;
+}
+dialog button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 #resume,
 #resume[hidden] + #restart {
@@ -349,9 +371,6 @@ dialog button {
   .badge {
     width: 40px;
     height: 40px;
-  }
-  .badge:after {
-    inset: 8px;
   }
   #points span {
     font-size: 11px;
@@ -397,26 +416,46 @@ dialog button {
     gap: 4px;
   }
 }
-@media (max-height: 480px) {
+@media (max-height: 590px) {
   dialog {
-    width: min(510px, 80vw);
+    width: min(480px, 82vw);
+    padding: clamp(8px, 3.5vh, 20px);
   }
-  dialog svg,
   dialog .game-title {
-    display: none;
+    flex-direction: row;
+    justify-content: center;
+    font-size: 17px;
+    letter-spacing: 0.12em;
+  }
+  dialog .game-title img {
+    width: clamp(36px, 13vh, 60px);
+    height: auto;
+  }
+  h1 {
+    margin-top: 5px;
+    font-size: clamp(23px, 7vh, 30px);
   }
   dialog p {
-    margin: 6px 0;
-    font-size: 16px;
+    margin: clamp(5px, 2vh, 12px) auto;
+    font-size: clamp(15px, 4.3vh, 18px);
     line-height: 1.2;
   }
   dialog button {
     display: inline-block;
+    min-height: 42px;
     width: 46%;
     margin: 6px 1% 0;
   }
   dialog button[hidden] {
     display: none;
+  }
+}
+@media (max-height: 319px) {
+  h1,
+  #result {
+    display: inline-block;
+    vertical-align: middle;
+    margin-inline: 6px;
   }
 }
 @media (max-width: 370px) {
@@ -569,6 +608,6 @@ dialog button {
   }
 }
 #game:has(canvas[data-travel]) #reticle,
-#game:has(canvas[data-travel]) ~ #hud :is(#notice, #mag) {
+#game:has(canvas[data-travel]) ~ #hud :is(#notice, #mag:not(:has(.loading))) {
   visibility: hidden;
 }

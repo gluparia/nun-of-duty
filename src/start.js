@@ -1,4 +1,5 @@
-export let cast;
+import { loadVoices } from "./voices.js";
+export let cast, voices;
 const alert = document.getElementById("error");
 export function report(message) {
   alert.textContent = message;
@@ -11,6 +12,7 @@ if (!canvas.getContext("webgl2", { antialias: true, stencil: true })) {
     "WebGL 2 is unavailable. Enable hardware acceleration or use a compatible device.",
   );
 } else {
+  voices = loadVoices();
   import("./nun.js")
     .then(async ({ loadCast }) => {
       cast = await loadCast();

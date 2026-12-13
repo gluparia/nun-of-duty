@@ -8,24 +8,24 @@ Each appearance randomly selects one of the ten characters in the [roster](src/r
 
 ## The route
 
-Each time the score crosses another 2,000 points, you take a short, accelerated walk to the next location. Follow the cemetery path to the church, climb the steps, turn down the side aisle to the garden, walk around the fountain and pass through town back to the cemetery. A kill that overshoots the threshold counts in full.
+Each time the score crosses another 1,250 points, you take a short, accelerated walk to the next location. Follow the cemetery path to the church, climb the steps, turn down the side aisle to the garden, walk around the fountain and pass through town back to the cemetery. A kill that overshoots the threshold counts in full.
 
 | Score on the first circuit | Location | Time of day |
 | --- | --- | --- |
 | 0 | Cemetery | Midnight |
-| 2,000 | Church front | Dawn |
-| 4,000 | Inside the church | Morning |
-| 6,000 | Garden | Afternoon |
-| 8,000 | Town | Dusk |
-| 10,000 | Cemetery | Midnight |
+| 1,250 | Church front | Dawn |
+| 2,500 | Inside the church | Morning |
+| 3,750 | Garden | Afternoon |
+| 5,000 | Town | Dusk |
+| 6,250 | Cemetery | Midnight |
 
-The circuit repeats every 10,000 points. Score, hearts, ammo and the zombie schedule carry over. Reloads can finish in transit. Firing and aiming are suspended until the view settles, and the next character's scoring clock starts on arrival. Pause and portrait mode freeze the trip. Restart returns to the cemetery at zero points.
+The circuit repeats every 6,250 points. Score, hearts, ammo and the zombie schedule carry over. Reloads can finish in transit. Firing and aiming are suspended until the view settles, and the next character's scoring clock starts on arrival. Pause and portrait mode freeze the trip. Restart returns to the cemetery at zero points.
 
 ## Scoring
 
 Each kill earns up to 100 points. The value drops quickly at first, then more slowly. A kill after one second earns 67 points, after two seconds 50, and after four seconds 33. The game rounds `100 / (1 + seconds / 2)` to the nearest integer. Each appearance starts its own count, including the move out of cover. The first character waits for your first input. Pausing freezes the action and the score calculation.
 
-The crosshair turns red over the body and gold over the head. Every headshot deals two damage to a zombie. A finishing headshot doubles the rounded kill score for any character. Earlier hits earn no points.
+The crosshair turns red over the body and gold over the head. Body hits deal one damage. Each headshot independently rolls 2 damage (60%), 3 damage (30%) or 4 damage (10%). A finishing headshot always doubles the rounded kill score, whatever the damage roll. Earlier headshots show their damage and earn no points.
 
 ## Controls
 
@@ -33,11 +33,11 @@ The crosshair turns red over the body and gold over the head. Every headshot dea
 - On iPhone or iPad, tap anywhere in the game and choose Allow if Safari asks for motion access. Safari requires a gesture for the permission request and can reject an automatic request without showing a prompt. Other browsers start tilt aiming when the game enters landscape, where supported.
 - Hold the phone comfortably as you grant access. Turn left or right like a camera and tip up or down. The scene moves under the centered crosshair and stays in place when you stop. Pause and resume to use a new hand position for the current view.
 - Drag on the scene to aim with a mouse or touchscreen. Tap or click anywhere on the playfield or press Space to fire at the centered crosshair. Releasing a drag won't fire.
-- Tap the circular arrow or press R to reload early. Tap pause or press Escape to pause.
+- Tap the cylinder beside the ammo counter or press R to reload early. The six indicators fill in sequence, and a final click signals that the 0.95-second reload is complete. Tap pause or press Escape to pause.
 
-In Safari on iPhone or iPad, choose **Share → Add to Home Screen** to save the game with the Charmer icon.
+The browser tab, Home Screen, rotation prompt, score badge and pause menu use the same gold Charmer emblem. In Safari on iPhone or iPad, choose **Share → Add to Home Screen** to save the game. If iOS keeps a previous icon, remove the old shortcut and add it again.
 
-Switching apps pauses an active run. Tap Resume on return to restore sound. The mute setting persists when switching apps. The device's Reduce Motion setting removes the head bob and side-to-side sway during walks.
+Switching apps pauses an active run. Tap Resume on return to restore sound. The mute setting persists when switching apps. Reduce Motion disables cylinder rotation, head bob and side-to-side sway during walks.
 
 ## Local development
 
@@ -58,6 +58,10 @@ The landscape camera narrows the vertical field of view on wide phones to limit 
 The round tracks the route index and elapsed time of each 4.4-second walk. The camera follows a curve at eye height, looks ahead through turns and rises on the church steps. The cemetery and church front share a single exterior. The sky and lighting change as the camera passes through the cemetery gate at dawn.
 
 The remaining locations connect through hinged doors. As a door swings open, the renderer uses a stencil to draw the destination through the opening from the same viewpoint. Only the approach to an open door requires two views. The game prepares the next location near the end of the stage and switches to its cover geometry on arrival. The exterior stays in memory for quick restarts. Other locations release their meshes and textures on departure.
+
+The game synthesizes six short audio clips once at startup and reuses them with slight pitch variation. Shots have a sharp attack and delayed reflections. Impacts and headshots have distinct sounds. A soft limiter handles overlapping effects. The reload animation and metallic clicks follow the round clock so they pause together, and skipped frames never trigger a burst of queued clicks.
+
+Each hit triggers one of 30 spoken Latin curses, including hits that a zombie survives. The game picks a different line from the last one, fades out any previous voice and respects mute, pause and app switching. [The cue sheet](src/voices.js) indexes [one local audio file](src/cast/curses.mp3) decoded in parallel with game startup. The voices are AI-generated with [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign). The recordings use Italian pronunciation with stress marks for Ecclesiastical Latin. Silence trimming and volume adjustments keep the voices clear without additional pitch effects or room noise. The game needs no speech service or installed device voices.
 
 WebKit can keep an audio context marked as running even after a phone stops routing its output. The game releases that context on page hide and creates a new one on the next user gesture. A foreground focus event also tries to resume a suspended or interrupted context. Controls and simulation keep working when audio is unavailable.
 

@@ -1,15 +1,39 @@
+import { makeEffects, sampleRate } from "./effects.js";
+import { voicePlayer } from "./voices.js";
+
+// Leave headroom for rapid taps and soften coincident transients when a
+// shot, impact and automatic reload all overlap.
+function effectBus(audio) {
+  const input = audio.createGain();
+  input.gain.value = 1 / 3;
+  const limiter = audio.createWaveShaper();
+  limiter.curve = Float32Array.from({ length: 1025 }, (_, i) =>
+    Math.tanh(2.85 * (i / 512 - 1)),
+  );
+  input.connect(limiter);
+  limiter.connect(audio.destination);
+  return input;
+}
+
 // iOS can leave an apparently running AudioContext attached to an inactive
 // output after an app switch. Retire that session and unlock a fresh one on
 // the returning gesture, even if that gesture only dismisses the pause menu.
-export function gameAudio(target, signal) {
+export function gameAudio(target, signal, voices) {
   const doc = target.document;
   const Context = target.AudioContext ?? target.webkitAudioContext;
+  const effects = Context && makeEffects();
+  const voice = voicePlayer(voices);
+  const buffers = new Map();
+  let variation = 0;
   let context,
+    bus,
     muted = false,
     played = false;
   function retire() {
+    voice.stop();
     const old = context;
     context = undefined;
+    bus = undefined;
     if (old && old.state !== "closed") old.close().catch(() => {});
   }
   function wake(gesture = false) {
@@ -51,6 +75,27 @@ export function gameAudio(target, signal) {
     });
   signal.addEventListener("abort", retire, { once: true });
 
+  function play(name, delay = 0) {
+    played = true;
+    const audio = wake(true);
+    if (!audio) return;
+    if (!buffers.has(name)) {
+      const data = effects[name];
+      const buffer = audio.createBuffer(1, data.length, sampleRate);
+      buffer.getChannelData(0).set(data);
+      buffers.set(name, buffer);
+    }
+    const source = audio.createBufferSource();
+    source.buffer = buffers.get(name);
+    variation = (variation + 0.618) % 1;
+    const range = name === "brass" ? 0.23 : 0.09;
+    source.playbackRate.value = 1 + range * (variation - 0.5);
+    bus ??= effectBus(audio);
+    source.connect(bus);
+    source.start(audio.currentTime + delay);
+    if (name === "impact" || name === "critical") voice.shout(audio, bus);
+  }
+
   function tone(freq, to, length, gain, type = "sine") {
     played = true;
     const audio = wake(true);
@@ -68,6 +113,8 @@ export function gameAudio(target, signal) {
     o.stop(t + length);
   }
   return {
+    play,
+    stopVoice: voice.stop,
     tone,
     toggle() {
       muted = !muted;

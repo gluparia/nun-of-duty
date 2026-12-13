@@ -8,10 +8,19 @@
     />
     <meta name="theme-color" content="#0c1121" />
     <meta name="apple-mobile-web-app-title" content="Nun of Duty" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="icon" sizes="16x16 32x32 48x48" href="/favicon.ico" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="manifest" href="/site.webmanifest" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/apple-touch-icon.png?v=charmer"
+    />
+    <link rel="icon" sizes="16x16 32x32 48x48" href="/favicon.ico?v=charmer" />
+    <link
+      rel="icon"
+      type="image/png"
+      sizes="32x32"
+      href="/favicon-32.png?v=charmer"
+    />
+    <link rel="manifest" href="/site.webmanifest?v=charmer" />
     <title>Nun of duty</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -21,15 +30,6 @@
       style="position: absolute; width: 0; height: 0"
       aria-hidden="true"
     >
-      <symbol id="skull" viewBox="0 0 48 48">
-        <path
-          fill="currentColor"
-          stroke="none"
-          fill-rule="evenodd"
-          d="M24 4C11 4 5 13 6 23L9 28 8 33 15 36 17 43 20 43 20 38 22 38 22 44 26 44 26 38 28 38 28 43 31 43 33 36 40 33 39 28 42 23C43 13 37 4 24 4M11 21Q10 33 19 28L22 24ZM37 21Q38 33 29 28L26 24ZM21 34L24 28 27 34 24 33Z"
-        />
-        <path stroke="#644a38" d="M24 7v11m-4-7h8" />
-      </symbol>
       <linearGradient id="ruby" x1="0" y1="0" x2="0.3" y2="1">
         <stop stop-color="#ff9469" />
         <stop offset=".32" stop-color="#f63c43" />
@@ -52,9 +52,11 @@
       <symbol id="pauseIcon" viewBox="0 0 24 24">
         <path stroke-width="4" stroke-linecap="butt" d="M8 4v16M16 4v16" />
       </symbol>
-      <symbol id="refresh" viewBox="0 0 24 24">
-        <path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7" />
-      </symbol>
+      <linearGradient id="brass" x2=".25" y2="1">
+        <stop stop-color="#fff7c4" />
+        <stop offset=".5" stop-color="#edc271" />
+        <stop offset="1" stop-color="#a56730" />
+      </linearGradient>
     </svg>
     <main id="game">
       <canvas></canvas>
@@ -71,9 +73,7 @@
     <div id="damage"></div>
     <div id="hud">
       <div id="points">
-        <div class="badge">
-          <svg><use href="#skull" /></svg>
-        </div>
+        <img class="badge" alt="" src="/icon-192.png?v=charmer" />
         <div><span>Score</span><strong id="score">000000</strong></div>
       </div>
       <div id="hearts" role="img" aria-label="3 of 3 hearts">
@@ -100,7 +100,29 @@
       <div id="notice" role="status"></div>
       <div id="mag">
         <button id="reload" title="Reload (R)" aria-label="Reload">
-          <svg><use href="#refresh" /></svg>
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path
+              d="M8 20A27 27 0 0 1 51 13L42 13M51 13L51 4M56 44A27 27 0 0 1 13 51L22 51M13 51L13 60"
+              stroke-width="3.5"
+            />
+            <g id="cylinder">
+              <circle cx="32" cy="32" r="21" fill="#212336" />
+              <circle cx="32" cy="32" r="4" fill="url(#brass)" stroke="none" />
+              <g
+                id="rounds"
+                fill="url(#brass)"
+                stroke="#ffd994"
+                stroke-width="1.3"
+              >
+                <circle cx="32" cy="18.5" r="5.25" />
+                <circle cx="43.7" cy="25.25" r="5.25" />
+                <circle cx="43.7" cy="38.75" r="5.25" />
+                <circle cx="32" cy="45.5" r="5.25" />
+                <circle cx="20.3" cy="38.75" r="5.25" />
+                <circle cx="20.3" cy="25.25" r="5.25" />
+              </g>
+            </g>
+          </svg>
         </button>
         <div id="ammo"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       </div>
@@ -114,24 +136,31 @@
         <g class="phone">
           <rect x="19" y="32" rx="7" width="82" height="44" fill="#090e1f" />
           <path d="M94 49v10" />
-          <use href="#skull" x="42" y="37" width="34" height="34" />
+          <image
+            href="/icon-192.png?v=charmer"
+            x="41"
+            y="36"
+            width="36"
+            height="36"
+          />
         </g>
       </svg>
       <h2 id="rotate-title">Turn to landscape</h2>
       <p>Rotate your device or widen the window to play.</p>
     </aside>
     <dialog id="menu">
-      <svg><use href="#skull" /></svg>
-      <div class="game-title">Nun of duty</div>
+      <div class="game-title">
+        <img alt="" src="/icon-192.png?v=charmer" /> Nun of duty
+      </div>
       <h1>Paused</h1>
       <p id="result"></p>
       <p>
-        Stop charging zombies before they take a heart. Faster kills earn more.
-        Headshots double damage and kill points.
+        Stop zombies before they take a heart. Faster kills earn more. Headshots
+        deal 2–4 damage and double kill points.
       </p>
       <p>
-        Drag or tilt to aim. Tap or press Space to fire. Reload with the arrow
-        or R.
+        Drag or tilt to aim. Tap or press Space to fire. Tap the cylinder or
+        press R to reload.
       </p>
       <button id="resume">Resume</button>
       <button id="restart">Restart</button>

@@ -6,10 +6,12 @@ import {
   pose,
   hit,
   killPoints,
+  reloadSeconds,
   travelSeconds,
 } from "../src/round.js";
 
 import { looks } from "../src/roster.js";
+import { reloadFrame } from "../src/magazine.js";
 
 test("the game waits for input, pauses and runs indefinitely without damage", () => {
   const state = round(() => 0.5);
@@ -59,6 +61,25 @@ test("an unhit target retreats and another appears", () => {
   assert.notEqual(state.spot, 0);
   step(state, 1);
   assert.equal(pose(state).visible, true);
+});
+
+test("the six visual reload steps freeze on pause and the ammo becomes usable at the end", () => {
+  const state = { ...round(), running: true, ammo: 0, reload: reloadSeconds };
+  const counts = new Set();
+  for (let i = 0; i < 94; i++) {
+    const frame = reloadFrame(state.reload);
+    counts.add(frame.fill);
+    assert.equal(state.ammo, 0);
+    state.paused = true;
+    step(state, 2);
+    assert.deepEqual(reloadFrame(state.reload), frame);
+    state.paused = false;
+    step(state, 0.01);
+  }
+  assert.deepEqual([...counts], [0, 1, 2, 3, 4, 5, 6]);
+  step(state, 0.02);
+  assert.equal(state.ammo, 6);
+  assert.equal(reloadFrame(state.reload).lift, 0);
 });
 
 test("reload only refills when finished", () => {
@@ -170,11 +191,39 @@ test("each appearance starts a fresh score curve with diminishing losses", () =>
   assert.equal(hit(state, true), 0);
 });
 
-test("headshots do two damage, doubling points only on the finishing hit", () => {
+test("headshots roll 60% double, 30% triple and 10% quadruple damage", () => {
+  const counts = { 2: 0, 3: 0, 4: 0 };
+  for (let i = 0; i < 100; i++) {
+    const s = round(rolls(0, 0, 0.99));
+    assert.equal(hit(s, true, rolls(i / 100)), 0);
+    counts[10 - s.nun.remaining]++;
+  }
+  assert.deepEqual(counts, { 2: 60, 3: 30, 4: 10 });
+});
+
+test("damage is rolled independently on each headshot and never multiplies the 2× score bonus", () => {
+  const s = round(rolls(0, 0, 0.99));
+  const damageRoll = rolls(0.6, 0.599999, 0.9, 0.899999);
+  for (const remaining of [7, 5, 1]) {
+    assert.equal(hit(s, true, damageRoll), 0);
+    assert.equal(s.nun.remaining, remaining);
+  }
+  assert.equal(hit(s, true, damageRoll), 200);
+  assert.equal(s.nun.remaining, 0);
+  assert.equal(hit(s, true, damageRoll), 0);
+  for (const roll of [0, 0.6, 0.9, 0.999999]) {
+    const state = round(rolls(0, 0, 0));
+    state.age = 1;
+    assert.equal(hit(state, true, rolls(roll)), 134);
+    assert.equal(state.score, 134);
+  }
+});
+
+test("only a finishing headshot doubles points and body hits do one damage", () => {
   const state = round(rolls(0, 0, 0.2)); // three hits
   state.running = true;
   step(state, 1);
-  assert.equal(hit(state, true), 0);
+  assert.equal(hit(state, true, rolls(0.5)), 0);
   assert.equal(state.nun.remaining, 1);
   step(state, 1);
   assert.equal(hit(state), 50);
@@ -182,8 +231,8 @@ test("headshots do two damage, doubling points only on the finishing hit", () =>
   step(state, 1.2, () => 0);
   for (let i = 0; i < 11; i++) step(state, 6, () => 0.2);
   step(state, 1);
-  hit(state, true);
-  assert.equal(hit(state, true), 134);
+  hit(state, true, rolls(0.25));
+  assert.equal(hit(state, true, rolls(0.96)), 134);
   assert.equal(state.nun.remaining, 0);
   assert.equal(state.score, 184);
 });

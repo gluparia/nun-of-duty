@@ -568,3 +568,7 @@ dialog button {
     max-width: min(38vw, 22rem);
   }
 }
+#game:has(canvas[data-travel]) #reticle,
+#game:has(canvas[data-travel]) ~ #hud :is(#notice, #mag) {
+  visibility: hidden;
+}

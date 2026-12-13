@@ -6,6 +6,21 @@ Survive the moonlit churchyard with three hearts and no time limit. Play starts 
 
 Each appearance randomly selects one of the ten characters in the [roster](src/roster.js). The first zombie appears at a random position among the first five nuns. Later zombies arrive 12–28 appearances apart, averaging one per 20 over long runs. This limits long stretches without a charge. Any look can become a zombie. Ordinary nuns take one hit. Zombies start with 2–10 hit points, shown above their heads. Tougher zombies give you more time to stop them. The six-shot magazine reloads automatically when empty, and reloading preserves damage.
 
+## The route
+
+Each time the score crosses another 2,000 points, you take a short, accelerated walk to the next location. Follow the cemetery path to the church, climb the steps, turn down the side aisle to the garden, walk around the fountain and pass through town back to the cemetery. A kill that overshoots the threshold counts in full.
+
+| Score on the first circuit | Location | Time of day |
+| --- | --- | --- |
+| 0 | Cemetery | Midnight |
+| 2,000 | Church front | Dawn |
+| 4,000 | Inside the church | Morning |
+| 6,000 | Garden | Afternoon |
+| 8,000 | Town | Dusk |
+| 10,000 | Cemetery | Midnight |
+
+The circuit repeats every 10,000 points. Score, hearts, ammo and the zombie schedule carry over. Reloads can finish in transit. Firing and aiming are suspended until the view settles, and the next character's scoring clock starts on arrival. Pause and portrait mode freeze the trip. Restart returns to the cemetery at zero points.
+
 ## Scoring
 
 Each kill earns up to 100 points. The value drops quickly at first, then more slowly. A kill after one second earns 67 points, after two seconds 50, and after four seconds 33. The game rounds `100 / (1 + seconds / 2)` to the nearest integer. Each appearance starts its own count, including the move out of cover. The first character waits for your first input. Pausing freezes the action and the score calculation.
@@ -21,6 +36,8 @@ The crosshair turns red over the body and gold over the head. Every headshot dea
 - Tap the circular arrow or press R to reload early. Tap pause or press Escape to pause.
 
 In Safari on iPhone or iPad, choose **Share → Add to Home Screen** to save the game with the Charmer icon.
+
+Switching apps pauses an active run. Tap Resume on return to restore sound. The mute setting persists when switching apps. The device's Reduce Motion setting removes the head bob and side-to-side sway during walks.
 
 ## Local development
 
@@ -38,6 +55,12 @@ The canvas and crosshair share the same fixed viewport, so mobile browser toolba
 
 The landscape camera narrows the vertical field of view on wide phones to limit distortion. Trees, vaults, lamps, graves and grass extend around both sides of the churchyard. The yard stores moonlight and firelight separately in the vertex data, so a single shader can vary light across the stones and grass as the lanterns flicker. This trades some vertex memory for fewer draw calls. Bat wings, mist, swaying grass and character movement use elapsed time.
 
+The round tracks the route index and elapsed time of each 4.4-second walk. The camera follows a curve at eye height, looks ahead through turns and rises on the church steps. The cemetery and church front share a single exterior. The sky and lighting change as the camera passes through the cemetery gate at dawn.
+
+The remaining locations connect through hinged doors. As a door swings open, the renderer uses a stencil to draw the destination through the opening from the same viewpoint. Only the approach to an open door requires two views. The game prepares the next location near the end of the stage and switches to its cover geometry on arrival. The exterior stays in memory for quick restarts. Other locations release their meshes and textures on departure.
+
+WebKit can keep an audio context marked as running even after a phone stops routing its output. The game releases that context on page hide and creates a new one on the next user gesture. A foreground focus event also tries to resume a suspended or interrupted context. Controls and simulation keep working when audio is unavailable.
+
 Zombies emerge from cover and accelerate down the open path. Their progress drives the forward lean, stride, bouncing steps and flowing veil. On contact, the zombie disappears during a short recovery period to prevent repeated damage. A killing hit stops the approach immediately. The game checks the impact's texture coordinates on the moving mesh against the head region for that character, excluding the separate trailing veil.
 
 The [cast artwork](src/cast) includes the Baker, Elder, Grin, Charmer, Mother Superior, Soloist, Before Coffee, Librarian, Boxer and Gardener. Both versions of the Charmer use the revised velvet dress in `charmer.webp`. Each character uses a skinned 3D mesh. Cross-sections derived from the costume silhouette form the head, torso and robe, with a separate trailing veil and shoes. Eight bones animate the spine, neck, shoulders, hips, skirt and veil. The portraits supply the surface detail on the front, including hands and props. The sides transition to dark fabric. This keeps the cast small enough for mobile and favors a front-facing view. Meshes are built on first use and cached. A hit must land on an opaque part of the active character and clear the cover geometry in the yard. The renderer adjusts resolution to frame rate, preserving detail at normal screen densities within the overall pixel budget.
@@ -47,6 +70,8 @@ The [cast artwork](src/cast) includes the Baker, Elder, Grin, Charmer, Mother Su
 Install the Playwright browsers with `npx playwright install chromium firefox webkit`. On Linux, install the corresponding system libraries. Run `npm run check` for lint, TypeScript checks, simulation and resolution tests, production build and browser tests. Run locally or on authorized self-hosted infrastructure.
 
 Unit tests cover the first zombie and all 17 possible later spawn intervals, all nine zombie hit counts, reloads, score decay, headshot damage, respawns, survival, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks portrait suspension, landscape resumption, firing, a headshot on a moving zombie, losing all three hearts, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips gameplay scenarios when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
+
+Route tests play through two full circuits, including threshold crossings, mid-trip pauses, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
 
 ## Commit privacy
 

@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { round, step, pose, hit, killPoints } from "../src/round.js";
+import {
+  round,
+  step,
+  pose,
+  hit,
+  killPoints,
+  travelSeconds,
+} from "../src/round.js";
 
 import { looks } from "../src/roster.js";
 
@@ -97,7 +104,11 @@ test("zombies appear by the fifth spawn and at intervals averaging 20 thereafter
   for (let gap = 12; gap <= 28; gap++) {
     step(state, 1);
     for (let i = 0; i < 5; i++) hit(state, true);
-    step(state, 1.2, rolls(0, 0.4, (gap - 12 + 0.5) / 17));
+    step(
+      state,
+      state.travel ? travelSeconds : 1.2,
+      rolls(0, 0.4, (gap - 12 + 0.5) / 17),
+    );
     for (let i = 1; i < gap; i++) {
       assert.equal(state.nun.zombie, false);
       step(state, 6, () => 0.5);

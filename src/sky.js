@@ -93,7 +93,12 @@ export function sky(scene) {
     c.fillStyle = ridge;
     c.fill();
   }
-  // Wrap the sky around the view so wide screens never see a backdrop edge.
+  const dome = panorama(scene, c);
+  return { dome, animate: flock(scene) };
+}
+
+// Wrap the sky around the view so wide screens never see a backdrop edge.
+export function panorama(scene, c) {
   const dome = new T.PlaneGeometry(4, 2, 96, 48);
   const points = dome.attributes.position;
   for (let i = 0; i < points.count; i++) {
@@ -113,11 +118,11 @@ export function sky(scene) {
   );
   mesh.position.y = 1.65;
   scene.add(mesh);
-  return bats(scene);
+  return mesh;
 }
 
 // A single animated silhouette batch. The outer wing folds on the upstroke.
-function bats(scene) {
+export function flock(scene) {
   const count = 11;
   const geometry = new T.BufferGeometry();
   const points = new T.BufferAttribute(new Float32Array(count * 16 * 3), 3);

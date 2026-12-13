@@ -84,8 +84,8 @@ export function vault(root, x, z, scale) {
   cross(g, slate, 0, 3.34, 0.25, 0.6, 0.44);
   cross(g, trim, 0, 4.77, -0.24, 1.13);
 }
-export function chapel(root) {
-  const g = group(root, -7.25, 0, -19.6, 0.32);
+export function chapel(root, x = -7.25, z = -19.6, turn = 0.32) {
+  const g = group(root, x, 0, z, turn);
   box(g, wall, 0, 2.85, -5, 8, 5.7, 10);
   for (let z of [0, -10])
     faces(

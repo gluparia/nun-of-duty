@@ -69,7 +69,13 @@ export function cross(g, c, x, y, z, h, w = 0.62) {
 }
 export const lights = [];
 // Bake moonlight, ground occlusion and lantern falloff into a single batch.
-export function bake(g) {
+export function bake(
+  g,
+  tint = [0.61, 0.85, 1.24],
+  sunlight = [0.48, 0.88, -0.53],
+  flameStrength = 1,
+  grainMap,
+) {
   g.updateMatrixWorld(true);
   const positions = [],
     colors = [],
@@ -80,7 +86,8 @@ export function bake(g) {
     n = V(),
     nm = new T.Matrix3(),
     base = new T.Color();
-  const sun = V(0.48, 0.88, -0.53).normalize();
+  const sun = V(...sunlight).normalize();
+  const sources = flameStrength ? lights : [];
   g.traverse((o) => {
     if (!o.geo) return;
     const { position, normal } = o.geo.attributes,
@@ -103,19 +110,24 @@ export function bake(g) {
       const ao = 0.52 + 0.48 * Math.min(1, Math.max(0, p.y) * 1.8);
       const f = ao * (0.31 + key * 0.9 + fill * 0.33 + n.y * 0.12);
       let glow = 0;
-      for (const light of lights) {
+      for (const light of sources) {
         const d = p.distanceToSquared(light);
         if (d < 10)
           glow +=
             Math.max(0, 1 / (0.36 + d) - 0.096) * (light.y < 1 ? 0.76 : 2.5);
       }
+      glow *= flameStrength;
       firelight.push(
         base.r * glow * 2.56,
         base.g * glow * 0.81,
         base.b * glow * 0.135,
         o.sways ? Math.max(0, p.y) : 0,
       );
-      colors.push(base.r * f * 0.61, base.g * f * 0.85, base.b * f * 1.24);
+      colors.push(
+        base.r * f * tint[0],
+        base.g * f * tint[1],
+        base.b * f * tint[2],
+      );
     }
     for (const i of o.geo.index.array) indices.push(i + offset);
   });
@@ -129,6 +141,11 @@ export function bake(g) {
   });
   geo.setAttribute("firelight", new T.Float32BufferAttribute(firelight, 4));
   geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  material.map = grainMap ?? makeGrain();
+  material.color.setScalar(2.39);
+  return new T.Mesh(geo, material);
+}
+function makeGrain() {
   const grain = canvas(512);
   grain.fillStyle = "#eeeeee";
   grain.fillRect(0, 0, 512, 512);
@@ -143,10 +160,9 @@ export function bake(g) {
     grain.globalAlpha = n === 512 ? 0.19 : 0.13;
     grain.drawImage(b.canvas, 0, 0, 512, 512);
   }
-  material.map = texture(grain);
-  material.map.wrapS = material.map.wrapT = T.RepeatWrapping;
-  material.color.setScalar(2.39);
-  return new T.Mesh(geo, material);
+  const map = texture(grain);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  return map;
 }
 export function canvas(w, h = w) {
   const a = document.createElement("canvas");

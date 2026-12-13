@@ -1,4 +1,14 @@
 import { looks } from "./roster.js";
+
+export const route = [
+  { id: "cemetery", title: "Cemetery", time: "Midnight" },
+  { id: "front", title: "Church Front", time: "Dawn" },
+  { id: "nave", title: "Inside the Church", time: "Morning" },
+  { id: "garden", title: "Garden", time: "Afternoon" },
+  { id: "town", title: "Town", time: "Dusk" },
+];
+export const stagePoints = 2000;
+export const travelSeconds = 4.4;
 // Hiding place, exposed position, depth.
 const spots = [
   [3.17, 1.02, -6.23],
@@ -54,6 +64,8 @@ export function hit(s, headshot = false) {
   const points = killPoints(s.age, headshot);
   s.score += points;
   s.fall = 0.001;
+  const destination = Math.floor(s.score / stagePoints) % route.length;
+  if (destination !== s.place) s.travel = { destination, elapsed: 0 };
   return points;
 }
 
@@ -61,6 +73,8 @@ export function round(random = Math.random) {
   return {
     hearts: 3,
     score: 0,
+    place: 0,
+    travel: null,
     ammo: 6,
     reload: 0,
     running: false,
@@ -91,7 +105,14 @@ export function step(s, dt, random = Math.random) {
   s.flinch = Math.max(0, s.flinch - dt);
   if (s.fall) {
     s.fall += dt;
-    if (s.fall > 1.12) next(s, random);
+    if (s.travel) {
+      s.travel.elapsed += dt;
+      if (s.travel.elapsed >= travelSeconds) {
+        s.place = s.travel.destination;
+        s.travel = null;
+        next(s, random);
+      }
+    } else if (s.fall > 1.12) next(s, random);
     return;
   }
   if (s.recovery) {

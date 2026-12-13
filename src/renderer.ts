@@ -15,9 +15,9 @@ export function fieldOfView(aspect: number) {
 }
 
 export function createRenderer(canvas: HTMLCanvasElement, camera: PerspectiveCamera, onResize: () => void) {
-  const context = canvas.getContext('webgl2', { antialias: true, alpha: false })
+  const context = canvas.getContext('webgl2', { antialias: true, stencil: true, alpha: false })
   if (!context) return null
-  const renderer = new WebGLRenderer({ canvas, context })
+  const renderer = new WebGLRenderer({ canvas, context, stencil: true })
   let quality = 1
   let density = 0
   function resize() {

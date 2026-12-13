@@ -1,3 +1,4 @@
+import { gameAudio } from "./audio.js";
 import { createAimTracker } from "./aim.js";
 import { startMotion } from "./motion.js";
 import { report, cast } from "./start.js";
@@ -5,10 +6,10 @@ import { createRenderer } from "./renderer.ts";
 import { createLoop } from "./loop.ts";
 import { manageLifecycle } from "./lifecycle.ts";
 import * as T from "three";
-import { sky } from "./sky";
-import { yard, shadow } from "./yard";
+import { journey, releaseTree } from "./journey";
+import { shadow } from "./yard";
 import { round, step, pose, hit } from "./round";
-import { soft, rand, resetSeed } from "./model";
+import { soft, rand } from "./model";
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector("canvas");
 // WebKit may update matchMedia one frame after it changes the viewport.
@@ -27,20 +28,16 @@ let s = round(),
   contact = null,
   timeout;
 const tracker = createAimTracker();
-const blocked = () => portrait() || s.paused || document.hidden;
-const scene = new T.Scene(),
+const paused = () => portrait() || s.paused || document.hidden;
+const blocked = () => paused() || s.travel;
+const players = new T.Group(),
   camera = new T.PerspectiveCamera(71, 1, 0.04, 125);
 camera.position.set(0, 1.65, 0);
 camera.rotation.order = "YXZ";
-scene.background = new T.Color("#6086ac");
-scene.fog = new T.FogExp2("#587cab", 0.029);
-const animateSky = sky(scene);
-resetSeed();
-const { cover, animate: animateYard } = yard(scene),
-  shade = shadow(scene);
+const shade = shadow(players);
 const { actor } = cast;
 cast.select(s.nun);
-scene.add(actor, ...cast.lights);
+players.add(actor, ...cast.lights);
 const sparks = new T.BufferGeometry(),
   dust = [];
 for (let i = 0; i < 240; i++)
@@ -57,7 +54,7 @@ const specks = new T.Points(
     blending: T.AdditiveBlending,
   }),
 );
-scene.add(specks);
+players.add(specks);
 const ray = new T.Raycaster(),
   center = new T.Vector2();
 const clamp = T.MathUtils.clamp;
@@ -66,6 +63,7 @@ const view = createRenderer(canvas, camera, () => {
   draw(0);
 });
 const { renderer } = view;
+const places = journey(renderer, camera, players, cast.rim);
 function target() {
   if (s.fall || !actor.visible) return null;
   ray.setFromCamera(center, camera);
@@ -73,7 +71,7 @@ function target() {
   const contact = cast.intersect(ray);
   if (!contact) return null;
   ray.far = contact.distance;
-  return ray.intersectObject(cover, false).length === 0 ? contact : null;
+  return ray.intersectObject(places.cover, false).length === 0 ? contact : null;
 }
 function hud() {
   $("score").textContent = String(s.score).padStart(6, "0");
@@ -93,26 +91,9 @@ function message(text, duration = 2400) {
   if (text && duration)
     timeout = setTimeout(() => ($("notice").textContent = ""), duration);
 }
-let audio,
-  muted = false;
-function tone(freq, to, length, gain, type = "sine") {
-  if (muted || !window.AudioContext) return;
-  audio ??= new AudioContext();
-  if (audio.state === "suspended") audio.resume();
-  const o = audio.createOscillator(),
-    v = audio.createGain(),
-    t = audio.currentTime;
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t);
-  o.frequency.exponentialRampToValueAtTime(to, t + length);
-  v.gain.setValueAtTime(gain, t);
-  v.gain.exponentialRampToValueAtTime(0.0001, t + length);
-  o.connect(v).connect(audio.destination);
-  o.start();
-  o.stop(t + length);
-}
+const { tone, toggle } = gameAudio(window, controls.signal);
 function reload() {
-  if (blocked() || s.reload || s.ammo === 6) return;
+  if (paused() || (s.travel && s.ammo) || s.reload || s.ammo === 6) return;
   s.reload = 0.95;
   tone(260, 88, 0.16, 0.13, "square");
   hud();
@@ -152,6 +133,12 @@ function shoot() {
     const points = hit(s, contact.headshot);
     if (points || contact.headshot) reward(points, contact.headshot);
     if (points) {
+      places.preload(s);
+      if (s.travel) {
+        drag = null;
+        aimX = yaw;
+        aimY = pitch;
+      }
       tone(1190, 1110, 0.71, 0.105);
     } else {
       tone(360, 180, 0.18, 0.15);
@@ -164,13 +151,12 @@ function shoot() {
 }
 $("reload").onclick = reload;
 $("sound").onclick = () => {
-  muted = !muted;
+  const muted = toggle();
   $("sound").setAttribute("aria-pressed", String(!muted));
   $("sound").firstElementChild.firstElementChild.setAttribute(
     "href",
     muted ? "#silent" : "#audio",
   );
-  tone(530, 730, 0.2, 0.09);
 };
 const menu = document.querySelector("dialog");
 function pause() {
@@ -197,6 +183,7 @@ menu.oncancel = (e) => {
 $("pause").onclick = pause;
 $("resume").onclick = resume;
 $("restart").onclick = () => {
+  places.restart();
   s = round();
   cast.select(s.nun);
   for (const el of [$("damage"), $("reward"), $("hearts")])
@@ -273,14 +260,17 @@ function aimWithMotion(e) {
 }
 let clock = 0;
 function draw(dt) {
-  if (dt && blocked()) return;
+  if (dt && paused()) return;
   clock += dt;
-  animateSky(clock);
-  animateYard(clock);
   const hearts = s.hearts,
     loading = s.reload > 0;
-  const previous = s.nun;
+  const previous = s.nun,
+    place = s.place;
   step(s, dt);
+  if (place !== s.place) {
+    pitch = yaw = aimX = aimY = kick = 0;
+    tracker.reset();
+  }
   if (previous !== s.nun) cast.select(s.nun);
   if (hearts !== s.hearts || (loading && !s.reload)) {
     if (hearts !== s.hearts) loseHeart();
@@ -296,9 +286,8 @@ function draw(dt) {
   const f = 1 - Math.exp(-dt * (tilt && !drag ? 10 : 26));
   pitch += (aimY - pitch) * f;
   yaw += (aimX - yaw) * f;
-  camera.rotation.set(0.048 + pitch + kick, yaw, 0);
+  places.render(s, clock, yaw, pitch + kick);
   kick *= Math.exp(-dt * 19);
-  renderer.render(scene, camera);
   const projected = actor.position.clone();
   projected.y += cast.top + 0.11;
   projected.project(camera);
@@ -332,15 +321,8 @@ function cleanup() {
   for (const button of document.querySelectorAll("button"))
     button.onclick = null;
   menu.oncancel = null;
-  audio?.close();
-  const assets = new Set([cover.geometry, ...cast.textures]);
-  scene.traverse((item) => {
-    if (item.geometry) assets.add(item.geometry);
-    if (item.skeleton) assets.add(item.skeleton);
-    if (item.material) assets.add(item.material);
-    if (item.material?.map) assets.add(item.material.map);
-  });
-  for (const resource of assets) resource.dispose();
+  places.dispose();
+  releaseTree(players, new Set([soft, ...cast.textures]));
   view.dispose();
 }
 let initialized = false;

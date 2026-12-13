@@ -16,7 +16,7 @@ import {
   soft,
   glow,
 } from "./model";
-import { chapel, vault } from "./chapel";
+import { vault } from "./chapel";
 const iron = "#14192a",
   stone = "#687584",
   edge = "#87949b";
@@ -112,7 +112,7 @@ function fence(g, x, z, len, angle = 0) {
     tube(t, iron, i, y, 0, 0.085, 0, 0.25, 4);
   }
 }
-function lamp(g, scene, flames, x, z, h) {
+export function lamp(g, scene, flames, x, z, h) {
   const t = group(g, x, 0, z);
   tube(t, iron, 0, h / 2, 0, 0.066, 0.047, h);
   for (let y of [h - 0.44, h - 0.33, 0.19])
@@ -173,7 +173,7 @@ function ground(g) {
   box(g, "#354557", 0, -0.11, -12, 80, 0.2, 68);
   const path = (z) =>
     -(Math.max(0, -z - 5) ** 1.13) * 0.38 + 0.26 * Math.sin(z * 0.8);
-  for (let z = -1; z > -18; z -= 0.48) {
+  for (let z = -1; z > -13.3; z -= 0.48) {
     for (let j = -2; j <= 2; j++) {
       const x = path(z) + j * 0.71 + rand(-0.114, 0.114);
       const slab = tube(
@@ -194,7 +194,7 @@ function ground(g) {
   const pts = [],
     idx = [];
   for (let i = 0; i < 6300; i++) {
-    const z = rand(-14, -0.3),
+    const z = rand(-13.2, -0.3),
       x = rand(-11, 11);
     if (Math.abs(x - path(z)) < rand(1.23, 1.94)) continue;
     if (rand() < 0.14)
@@ -257,10 +257,9 @@ export function yard(scene) {
   const g = group();
   const flames = [],
     banks = [];
-  chapel(g);
   for (let i = 0; i < 125; i++) {
     const x = rand(-41, 41),
-      z = rand(-43, -24),
+      z = rand(-48, -35),
       h = rand(3, 8.6);
     for (let j = 0; j < 6; j++)
       tube(
@@ -278,8 +277,8 @@ export function yard(scene) {
   for (let [x, z, s] of [
     [-5.58, -7, 1.18],
     [5.75, -7.4, 1.21],
-    [0.37, -16, 0.59],
-    [-11, -13, 1.26],
+    [4.7, -16, 0.59],
+    [-15, -11, 1.26],
     [11, -17, 1.55],
     [-14, -10, 0.75],
     [7, -14, 0.84],
@@ -309,7 +308,7 @@ export function yard(scene) {
     [-4.77, -8.18, 2.82],
     [4.73, -8.6, 3.12],
     [-1.49, -12.67, 2.47],
-    [-7.83, -16.75, 2.57],
+    [-6.9, -13, 2.57],
   ])
     lamp(g, scene, flames, x, z, h);
   for (let [x, z] of [
@@ -334,7 +333,7 @@ export function yard(scene) {
   // Irregular boughs break up the distant conifers.
   for (let i = 0; i < 92; i++) {
     const x = rand(-44, 44),
-      z = rand(-36, -22),
+      z = rand(-45, -34),
       h = rand(2, 8.2);
     for (let j = 0; j < 5; j++) {
       const bough = tube(
@@ -401,13 +400,14 @@ export function yard(scene) {
     banks.push(mist);
     mist.scale.set(rand(5, 14), rand(1.2, 3.2), 1);
   }
-  glow(scene, -7.13, 6.27, -19.13, 5.5, "#ff9626", 0.26);
-  for (let [x, z] of [
-    [-5.14, -20],
-    [-9.25, -18.5],
-  ])
-    glow(scene, x, 3.01, z, 3.7, "#ff8722", 0.29);
-  // Only geometry in the playable corridor can occlude the target.
+  return {
+    cover: corridor(mesh),
+    animate: atmosphere(mesh.material, flames, banks),
+  };
+}
+
+// Only geometry in the playable corridor can occlude the target.
+export function corridor(mesh) {
   const geometry = new T.BufferGeometry();
   const positions = mesh.geometry.getAttribute("position"),
     index = mesh.geometry.index.array;
@@ -433,10 +433,7 @@ export function yard(scene) {
   }
   geometry.setAttribute("position", positions);
   geometry.setIndex(subset);
-  return {
-    cover: new T.Mesh(geometry, mesh.material),
-    animate: atmosphere(mesh.material, flames, banks),
-  };
+  return new T.Mesh(geometry, mesh.material);
 }
 export function shadow(scene) {
   const m = new T.Mesh(

@@ -86,6 +86,7 @@ export async function loadCast() {
   }
   return {
     lights: [keyLight, rim, fill, candle],
+    rim,
     actor,
     select,
     update,

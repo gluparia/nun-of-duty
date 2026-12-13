@@ -10,24 +10,30 @@ The interface uses the first English or Italian entry in the browser’s languag
 
 ## The route
 
-Each time the score crosses another 1,250 points, you take a short, accelerated walk to the next location. Follow the cemetery path to the church, climb the steps, turn down the side aisle to the garden, walk around the fountain and pass through town back to the cemetery. A kill that overshoots the threshold counts in full.
+Each time the score crosses another 800 points, you take a short, accelerated walk to the next location. Follow the cemetery path to the church, climb the steps, turn down the side aisle to the garden, walk around the fountain and pass through town back to the cemetery. A kill that overshoots the threshold counts in full.
 
 | Score on the first circuit | Location | Time of day |
 | --- | --- | --- |
 | 0 | Cemetery | Midnight |
-| 1,250 | Church front | Dawn |
-| 2,500 | Inside the church | Morning |
-| 3,750 | Garden | Afternoon |
-| 5,000 | Town | Dusk |
-| 6,250 | Cemetery | Midnight |
+| 800 | Church front | Dawn |
+| 1,600 | Inside the church | Morning |
+| 2,400 | Garden | Afternoon |
+| 3,200 | Town | Dusk |
+| 4,000 | Cemetery | Midnight |
 
-The circuit repeats every 6,250 points. Score, hearts, ammo and difficulty carry over. Reloads can finish in transit. Firing and aiming are suspended until the view settles, and the next character's scoring clock starts on arrival. Pause and portrait mode freeze the trip. Restart returns to the cemetery at zero points and resets difficulty.
+The circuit repeats every 4,000 points. Score, hearts, ammo and difficulty carry over. Reloads can finish in transit. Firing and aiming are suspended until the view settles, and the next character's scoring clock starts on arrival. Pause and portrait mode freeze the trip. Restart returns to the cemetery at zero points and resets difficulty.
 
 ## Zombie difficulty
 
-The first zombie appears at a random position among the first five nuns. In the opening cemetery, later zombies arrive 12–28 appearances apart, averaging one in 20. Each completed walk increases the target frequency by one percentage point, up to 25%. The game scales both new intervals and the remaining wait for a zombie. Rounding to whole appearances makes the rates approximate.
+Zombies start at 10% of appearances. The first zombie appears at a random position among the first ten nuns. In the opening cemetery, later zombies arrive 6–14 appearances apart. Each walk adds five percentage points. The rate reaches 35% on the first return to the cemetery and 50% at 6,400 points. The game shortens the remaining wait when the rate increases. Random rounding preserves each target average.
 
-Zombies start at 2–10 hit points. Each of the first eight walks adds one hit point to the range and widens the zigzag. At the second visit to the cemetery, zombies average about 10% of appearances and have 7–15 hit points. The maximum range is 10–18. Charges leave extra time for tougher zombies and each required reload. Zombies clear their cover, weave down the aisle and turn toward the player for the final approach. The visible model, its shadow and the hit test use the same position.
+Zombies start at 2–10 hit points. Each of the first eight walks adds one hit point to the range and widens the zigzag. On the first return to the cemetery they have 7–15 hit points. The maximum range is 10–18. Each scene shortens the run time for the same base roll. The first reduction is 4%. Later reductions gradually decrease as the time approaches 72% of the original. The base roll includes a reload allowance for targets above six hits. The visible model, its shadow and the hit test use the same position.
+
+## High scores
+
+After a game, enter a public name of up to 18 characters and tap **Save**. You can play again without submitting. Open **High scores** from the pause menu to check the board. The board shows five scores per page. Each row includes the local date of submission beside the score. It opens at your rank when you qualify. The browser remembers the last submitted name in session storage for the current tab, including page reloads. If storage is unavailable, the name lasts until the page closes or reloads.
+
+The public board keeps the highest 50 runs. Earlier runs win ties. The server deletes each entry after 30 days, or sooner if displaced. It schedules the next expiry and checks the cutoff on each request. A random run identifier makes retries safe. The server validates names and score ranges. This is an anonymous arcade board. The game calculates the score on the device and the server does not independently replay the run.
 
 ## Scoring
 
@@ -55,7 +61,7 @@ Switching apps pauses an active run. Tap Resume on return to restore sound. The 
 
 Use Node 24 LTS and npm 11. From this checkout, run `npm ci` then `npm run dev`. The browser needs WebGL 2. Motion sensors generally require HTTPS or localhost. Drag aiming works without sensor access. If Safari blocks motion after a tap, check the website’s permissions in Safari and reload the page.
 
-`npm run build` creates a portable static build in `dist/` with relative URLs. Run `npm run preview` to serve that directory. Fonts and assets are local. There are no server-side game services or analytics.
+`npm run build` creates a portable static build in `dist/` with relative URLs. Run `npm run preview` to serve that directory. Fonts and assets are local. The development and preview servers use a separate in-memory SQLite board. Production serves the same interface through a shared service. The board does not block play if the service is unavailable.
 
 ## Design
 
@@ -85,9 +91,9 @@ The [cast artwork](src/cast) includes the Baker, Elder, Grin, Charmer, Mother Su
 
 Install the Playwright browsers with `npx playwright install chromium firefox webkit`. On Linux, install the corresponding system libraries. Run `npm run check` for lint, TypeScript checks, simulation and resolution tests, production build and browser tests. Run locally or on authorized self-hosted infrastructure.
 
-Unit tests cover the first zombie and all 17 possible later spawn intervals, all nine zombie hit counts, reloads, score decay, headshot damage, respawns, survival, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks portrait suspension, landscape resumption, firing, a headshot on a moving zombie, losing all three hearts, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips gameplay scenarios when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
+Unit tests cover the first zombie and all nine opening gap lengths and every later target rate, all nine zombie hit counts, reloads, score decay, headshot damage, respawns, survival, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks portrait suspension, landscape resumption, firing, a headshot on a moving zombie, losing all three hearts, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips gameplay scenarios when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
 
-Route tests play through two full circuits, including threshold crossings, mid-trip pauses, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
+Score tests cover ranking, retries, capacity, retention, validation, and the HTTP interface. Browser tests submit scores only to the local test server. Route tests play through two full circuits, including threshold crossings, mid-trip pauses, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
 
 ## Commit privacy
 

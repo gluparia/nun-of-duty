@@ -8,6 +8,7 @@ import {
   killPoints,
   route,
   stagePoints,
+  zombieGap,
   reloadSeconds,
   travelSeconds,
 } from "../src/round.js";
@@ -29,9 +30,9 @@ test("the game waits for input, pauses and runs indefinitely without damage", ()
   hit(state, true);
   assert.deepEqual(state, frozen);
   state.paused = false;
-  for (let i = 0; i < 3600; i++) {
-    step(state, 1, () => 0.5);
-    if (state.nun.zombie && pose(state).visible) hit(state, true);
+  for (let i = 0; i < 14400; i++) {
+    step(state, 0.25, () => 0.5);
+    if (state.nun.zombie && pose(state).visible) hit(state, true, () => 0.5);
   }
   assert.equal(state.running, true);
   assert.equal(state.hearts, 3);
@@ -104,34 +105,34 @@ test("each look can appear as an ordinary nun or a zombie", () => {
   assert.equal(new Set(looks).size, 10);
   for (let i = 0; i < 10; i++) {
     const look = (i + 0.5) / 10;
-    const standard = round(rolls(look, 0.2));
+    const standard = round(rolls(look, 0.1));
     assert.equal(standard.nun.look, looks[i]);
     assert.equal(standard.nun.zombie, false);
     hit(standard);
     assert.equal(standard.score, 100);
-    const zombie = round(rolls(look, 0.19999, 0));
+    const zombie = round(rolls(look, 0.09999, 0));
     assert.equal(zombie.nun.look, looks[i]);
     assert.equal(zombie.nun.zombie, true);
     assert.equal(zombie.nun.remaining, 2);
   }
 });
 
-test("the opening cemetery guarantees an early zombie and then averages one in 20", () => {
+test("the opening cemetery starts at 10% and averages one zombie in ten", () => {
   const state = { ...round(() => 0.999), running: true };
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 9; i++) {
     assert.equal(state.nun.zombie, false);
     step(state, 6, () => 0.999);
   }
   assert.equal(state.nun.zombie, true);
   let total = 0;
-  for (let gap = 12; gap <= 28; gap++) {
-    state.score = 0; // Keep all 17 samples in the opening stage.
+  for (let gap = 6; gap <= 14; gap++) {
+    state.score = 0; // Keep all nine samples in the opening stage.
     step(state, 1);
     for (let i = 0; i < 5; i++) hit(state, true);
     step(
       state,
       state.travel ? travelSeconds : 1.2,
-      rolls(0, 0.4, (gap - 12 + 0.5) / 17),
+      rolls(0, 0.4, (gap - 6 + 0.5) / 9),
     );
     for (let i = 1; i < gap; i++) {
       assert.equal(state.nun.zombie, false);
@@ -140,7 +141,7 @@ test("the opening cemetery guarantees an early zombie and then averages one in 2
     assert.equal(state.nun.zombie, true);
     total += gap;
   }
-  assert.equal(total / 17, 20);
+  assert.equal(total / 9, 10);
 });
 
 test("zombies can need every hit count from two through ten", () => {
@@ -151,7 +152,7 @@ test("zombies can need every hit count from two through ten", () => {
 });
 
 function onArrival(stage, roll) {
-  const s = round(rolls(0, 0.2));
+  const s = round(rolls(0, 0.1));
   s.running = true;
   s.place = (stage - 1) % route.length;
   s.score = stage * stagePoints - 100;
@@ -163,40 +164,33 @@ function onArrival(stage, roll) {
 }
 
 test("zombie health and frequency rise across the cemetery loop, with limits and a fresh restart", () => {
-  let lastGap = 20;
-  for (let stage = 1; stage <= 20; stage++) {
+  assert.equal(stagePoints, 800);
+  for (let stage = 1; stage <= 10; stage++) {
     const extra = Math.min(8, stage);
     const weak = onArrival(stage, 0);
     const strong = onArrival(stage, 0.999);
     assert.equal(weak.nun.maxHits, 2 + extra);
     assert.equal(strong.nun.remaining, 10 + extra);
-    assert.equal(strong.nun.rate, 5 + stage);
-    let sum = 0;
-    for (let i = 0; i < 17; i++) {
-      const s = structuredClone(weak);
-      step(s, s.nun.entry);
-      while (!s.fall) hit(s);
-      step(s, 1.2, rolls(0, 0.7, (i + 0.5) / 17));
-      assert.equal(s.nun.remaining, 1);
-      sum += 1 + s.nun.untilZombie;
-    }
-    assert.ok(sum / 17 < lastGap);
-    lastGap = sum / 17;
+    assert.equal(strong.nun.rate, Math.min(50, 10 + stage * 5));
+    const pace = 0.72 + 0.28 * (6 / 7) ** stage;
+    assert.ok(Math.abs(weak.nun.charge - 3.15 * pace) < 1e-8);
+    assert.ok(
+      Math.abs(strong.nun.charge - (5.71 + reloadSeconds) * pace) < 1e-8,
+    );
   }
-  assert.equal(lastGap, 4);
   assert.equal(onArrival(100, 0.999).nun.maxHits, 18);
-  assert.equal(onArrival(100, 0.999).nun.rate, 25);
+  assert.equal(onArrival(100, 0.999).nun.rate, 50);
   const fresh = round(() => 0);
-  assert.equal(fresh.nun.rate, 5);
+  assert.equal(fresh.nun.rate, 10);
   assert.equal(fresh.nun.maxHits, 2);
 });
 
 test("a scene change shortens an existing long wait for a zombie", () => {
   const s = { ...round(() => 0.5), score: stagePoints - 100, running: true };
-  s.nun.untilZombie = 19;
+  s.nun.untilZombie = 13;
   hit(s);
   step(s, travelSeconds, () => 0.5);
-  assert.equal(s.nun.untilZombie, 15);
+  assert.equal(s.nun.untilZombie, 8);
 });
 
 test("zombies weave inside the path from both sides and converge on the player", () => {
@@ -301,7 +295,7 @@ test("only a finishing headshot doubles points and body hits do one damage", () 
   assert.equal(hit(state), 50);
   assert.equal(state.score, 50);
   step(state, 1.2, () => 0);
-  for (let i = 0; i < 11; i++) step(state, 6, () => 0.2);
+  for (let i = 0; i < 5; i++) step(state, 6, () => 0.2);
   step(state, 1);
   hit(state, true, rolls(0.25));
   assert.equal(hit(state, true, rolls(0.96)), 134);
@@ -338,7 +332,7 @@ test("contact costs exactly one heart, then the third contact ends the game", ()
     assert.equal(state.hearts, hearts);
     if (hearts) {
       step(state, 0.6, () => 0);
-      for (let i = 0; i < 11; i++) step(state, 6, () => 0);
+      for (let i = 0; i < 5; i++) step(state, 6, () => 0);
     }
   }
   assert.equal(state.running, false);
@@ -346,4 +340,22 @@ test("contact costs exactly one heart, then the third contact ends the game", ()
   step(state, 999);
   hit(state, true);
   assert.deepEqual(state, end);
+});
+
+test("every frequency has the correct long-run mean, including consecutive zombies at the cap", () => {
+  let seed = 187;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let rate = 10; rate <= 50; rate += 5) {
+    let total = 0;
+    for (let i = 0; i < 100000; i++) {
+      const gap = zombieGap(rate, random);
+      assert.ok(gap >= 1);
+      total += gap;
+    }
+    assert.ok(Math.abs(10000000 / total - rate) < 0.2);
+  }
+  assert.equal(
+    zombieGap(50, () => 0),
+    1,
+  );
 });

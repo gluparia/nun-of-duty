@@ -1,6 +1,7 @@
 import { gameAudio } from "./audio.js";
 import { createHomeTip } from "./home-screen.js";
 import { setupFullscreen } from "./fullscreen.js";
+import { setupScores } from "./scores.js";
 import { ui } from "./ui.js";
 import { magazine } from "./magazine.js";
 import { createAimTracker } from "./aim.js";
@@ -166,6 +167,7 @@ $("sound").onclick = () => {
   );
 };
 const menu = $("menu");
+const scores = setupScores(menu, controls.signal);
 function pause() {
   if (s.paused) return;
   stopVoice();
@@ -175,18 +177,19 @@ function pause() {
   $("result").textContent = ui.score + "  " + s.score;
   $("resume").hidden = !s.hearts;
   $("restart").textContent = s.hearts ? ui.restart : ui.again;
+  scores.open(s.hearts === 0, s.score);
   if (!portrait()) menu.showModal();
 }
 function resume() {
   if (!s.hearts || portrait()) return;
   tracker.reset();
   s.paused = false;
-
+  scores.close();
   menu.close();
 }
 menu.oncancel = (e) => {
   e.preventDefault();
-  resume();
+  if (!scores.back()) resume();
 };
 $("pause").onclick = pause;
 $("resume").onclick = resume;

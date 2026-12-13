@@ -151,16 +151,66 @@
       <h2 id="rotate-title" data-copy="rotate"></h2>
       <p data-copy="rotateHelp"></p>
     </aside>
-    <dialog id="menu">
-      <div class="game-title">
-        <img alt="" src="/icon-192.png?v=charmer" /> Nun of duty
+    <dialog id="menu" aria-labelledby="menu-heading">
+      <div id="summary">
+        <div class="game-title">
+          <img alt="" src="/icon-192.png?v=charmer" /> Nun of duty
+        </div>
+        <h1 id="menu-heading" data-copy="paused"></h1>
+        <p id="result"></p>
+        <div id="intro">
+          <p data-copy="rules"></p>
+          <p data-copy="controls"></p>
+        </div>
+        <form id="entry" hidden>
+          <label for="player" data-copy="player"></label>
+          <div class="entry-line">
+            <input
+              id="player"
+              maxlength="18"
+              autocomplete="off"
+              spellcheck="false"
+              enterkeyhint="send"
+              required
+              aria-describedby="entry-note"
+            />
+            <button id="save-score" type="submit" data-copy="save"></button>
+          </div>
+          <div id="entry-note" role="status"></div>
+        </form>
+        <button id="resume" data-copy="resume"></button>
+        <button id="restart" data-copy="restart"></button>
+        <button id="show-scores">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M6 3h12v4c0 5-3 8-6 8s-6-3-6-8ZM6 5H2c0 5 2 7 6 7m10-7h4c0 5-2 7-6 7m-4 3v5m-5 1h10"
+            />
+          </svg>
+          <span data-copy="scores"></span>
+        </button>
       </div>
-      <h1 data-copy="paused"></h1>
-      <p id="result"></p>
-      <p data-copy="rules"></p>
-      <p data-copy="controls"></p>
-      <button id="resume" data-copy="resume"></button>
-      <button id="restart" data-copy="restart"></button>
+      <section id="scoreboard" aria-labelledby="score-title" hidden>
+        <header>
+          <b id="score-title" data-copy="scores"></b>
+          <span id="pages" aria-live="polite"></span>
+        </header>
+        <ol id="score-list"></ol>
+        <div id="board-status" role="status"></div>
+        <button id="retry" data-copy="retry" hidden></button>
+        <footer>
+          <button id="previous">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m15 5-7 7 7 7" />
+            </svg>
+          </button>
+          <span id="expiry" data-copy="expiry"></span>
+          <button id="next">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 5 7 7-7 7" />
+            </svg>
+          </button>
+        </footer>
+      </section>
     </dialog>
     <dialog
       id="home-tip"

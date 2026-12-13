@@ -339,6 +339,19 @@ test("a headshot stops a charge and three contacts end a run", async ({
 }, info) => {
   await freezeClock(page);
   test.setTimeout(240000);
+  // Never submit synthetic scores to a hosted game.
+  if (!process.env.TEST_URL) {
+    for (let i = 0; i < 6; i++) {
+      const response = await page.request.post("/api/scores", {
+        data: {
+          name: ["Flora", "Luca", "Elena", "Mario", "Paolo", "Ada"][i],
+          score: 8800 - i * 680,
+          run: crypto.randomUUID(),
+        },
+      });
+      expect(response.ok()).toBe(true);
+    }
+  }
   await page.setViewportSize(landscape(page));
   await page.addInitScript(() => {
     const random = Math.random;
@@ -382,7 +395,7 @@ test("a headshot stops a charge and three contacts end a run", async ({
   for (const remaining of [2, 1, 0]) {
     await expect(hearts).toHaveCount(remaining + 1);
     // The seeded schedule rolls the minimum interval between zombies.
-    for (let i = 0; i < 11; i++) await page.clock.fastForward(6000);
+    for (let i = 0; i < 5; i++) await page.clock.fastForward(6000);
     if (remaining === 2) {
       await page.clock.fastForward(3240);
       await expect(page.locator("#health")).toHaveText("2 / 2");
@@ -409,8 +422,59 @@ test("a headshot stops a charge and three contacts end a run", async ({
   await expect(page.locator("#resume")).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeVisible();
+  if (!process.env.TEST_URL) {
+    const field = page.getByLabel("Player name");
+    await expect(field).toHaveValue("");
+    await expect(page.locator("#score-list li")).toHaveCount(5);
+    await expect(page.locator("#score-list time")).toHaveCount(5);
+    await expect(page.locator("#score-list time").first()).toHaveAttribute(
+      "datetime",
+      /^\d{4}-\d{2}-\d{2}T/,
+    );
+    await expect(page.locator("#scoreboard header")).not.toContainText(
+      "30 days",
+    );
+    await expect(page.locator("#expiry")).toHaveText(
+      "scores disappear after 30 days",
+    );
+    await page.screenshot({
+      path: info.outputPath("ranking.png"),
+      scale: "css",
+    });
+    await field.fill("Città D’Aosta");
+    await page.locator("#save-score").click();
+    await expect(page.locator("#entry-note")).toContainText("Score saved");
+    await expect(page.locator("#score-list .mine bdi")).toHaveText(
+      "Città D’Aosta",
+    );
+    await expect(page.locator("#score-list .mine b")).toHaveText(
+      String(points),
+    );
+    await expect(page.locator("#save-score")).toBeHidden();
+    await page.locator("#previous").click();
+    await expect(page.locator("#score-list .mine")).toHaveCount(0);
+    await page.locator("#next").click();
+    await expect(page.locator("#score-list .mine")).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath("saved.png"), scale: "css" });
+  }
   await page.getByRole("button", { name: "Play again" }).click();
   await expect(hearts).toHaveCount(3);
   await expect(page.locator("#score")).toHaveText("000000");
   await expect(page.getByRole("dialog")).toBeHidden();
+  if (!process.env.TEST_URL && info.project.name === "ios") {
+    await page.locator("#pause").click();
+    await page.locator("#show-scores").click();
+    await expect(page.locator("#score-list li")).toHaveCount(5);
+    await expect(page.locator("#player")).toBeHidden();
+    await page.locator("#resume").click();
+    await page.locator("canvas").tap({ position: { x: 50, y: 120 } });
+    for (let i = 0; i < 3; i++) {
+      await page.clock.fastForward(4300);
+      if (i < 2) {
+        await page.clock.fastForward(900);
+        for (let j = 0; j < 5; j++) await page.clock.fastForward(6000);
+      }
+    }
+    await expect(page.locator("#player")).toHaveValue("Città D’Aosta");
+  }
 });

@@ -21,6 +21,22 @@ export const labels = {
     resume: "Resume",
     restart: "Restart",
     again: "Play again",
+    scores: "High scores",
+    player: "Player name (public)",
+    save: "Save",
+    saving: "Saving…",
+    expiry: "scores disappear after 30 days",
+    invalidName: "Use a name with letters or numbers, up to 18 characters.",
+    saved: (rank) => "Score saved. Rank #" + rank,
+    outside: "Your score did not reach the top 50.",
+    failed: "Couldn’t save. Try again.",
+    previous: "Previous page",
+    next: "Next page",
+    retry: "Retry",
+    loading: "Loading scores…",
+    unavailable: "Scores unavailable.",
+    empty: "No scores yet.",
+    back: "Back",
     rules:
       "Stop zombies before they take a heart. Faster kills earn more. Headshots deal 2–4 damage and double kill points.",
     controls:
@@ -63,6 +79,22 @@ export const labels = {
     resume: "Riprendi",
     restart: "Ricomincia",
     again: "Gioca ancora",
+    scores: "Classifica",
+    player: "Nome pubblico",
+    save: "Salva",
+    saving: "Salvataggio…",
+    expiry: "i punteggi scompaiono dopo 30 giorni",
+    invalidName: "Usa un nome con lettere o numeri, fino a 18 caratteri.",
+    saved: (rank) => "Punteggio salvato. Posizione n. " + rank,
+    outside: "Il punteggio non rientra nei primi 50.",
+    failed: "Salvataggio non riuscito. Riprova.",
+    previous: "Pagina precedente",
+    next: "Pagina successiva",
+    retry: "Riprova",
+    loading: "Caricamento…",
+    unavailable: "Classifica non disponibile.",
+    empty: "Nessun punteggio.",
+    back: "Indietro",
     rules:
       "Ferma le suore zombie prima che ti tolgano un cuore. Più sei veloce, più punti ottieni. Un colpo alla testa infligge 2–4 danni e raddoppia i punti dell’uccisione.",
     controls:
@@ -106,7 +138,7 @@ export function localizePage(doc) {
   // Only the fixed, bundled instructions contain markup for emphasis.
   for (const el of doc.querySelectorAll("[data-copy]"))
     el.innerHTML = ui[el.dataset.copy];
-  for (const key of ["sound", "pause", "reload"]) {
+  for (const key of ["sound", "pause", "reload", "previous", "next"]) {
     const button = doc.getElementById(key);
     button.setAttribute("aria-label", ui[key]);
     button.title = ui[key] + (key === "reload" ? " (R)" : "");

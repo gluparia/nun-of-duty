@@ -7,7 +7,7 @@ export const route = [
   { id: "garden", title: "Garden", time: "Afternoon" },
   { id: "town", title: "Town", time: "Dusk" },
 ];
-export const stagePoints = 1250;
+export const stagePoints = 800;
 export const travelSeconds = 4.4;
 export const reloadSeconds = 0.95;
 // Hiding place, exposed position, depth.
@@ -24,17 +24,24 @@ const spots = [
 const exposure = 4;
 const reach = 0.87;
 
+// Random spacing around the desired mean prevents long droughts. Round
+// fractional means stochastically so a 45% target stays distinct from 50%.
+export function zombieGap(rate, random) {
+  const mean = 100 / rate;
+  const spread = Math.round(0.4 * mean);
+  const offset = Math.floor(random() * (2 * spread + 1)) - spread;
+  const fraction = mean % 1;
+  return Math.floor(mean) + offset + (fraction && random() < fraction ? 1 : 0);
+}
+
 function appearance(random, previous, stage = 0) {
   const look = looks[Math.floor(random() * looks.length)];
-  // Preserve the early encounter and the opening 12–28 spawn gaps.
-  // Shorten the remaining wait on arrival without skipping a due zombie.
   const entry = previous ? 0.85 : 0;
-  const rate = Math.min(25, 5 + stage);
+  const rate = Math.min(50, 10 + 5 * stage);
   let untilZombie;
-  if (!previous) untilZombie = Math.floor(random() * 5);
+  if (!previous) untilZombie = Math.floor(random() * 10);
   else if (previous.zombie) {
-    const gap = 12 + Math.floor(random() * 17);
-    untilZombie = Math.round((gap * 5) / rate) - 1;
+    untilZombie = zombieGap(rate, random) - 1;
   } else {
     untilZombie = Math.round(
       ((previous.untilZombie - 1) * previous.rate) / rate,
@@ -44,12 +51,12 @@ function appearance(random, previous, stage = 0) {
   const extra = Math.min(8, stage);
   const base = zombie ? 2 + Math.floor(random() * 9) : 1;
   const maxHits = zombie ? base + extra : 1;
-  // Leave time for each required reload, including a second one above 12 HP.
+  // Compare the same base roll across stages. Reserve time for reloads
+  // without slowing the charge when an extra hit crosses a magazine boundary.
+  const pace = 0.72 + 0.28 * (6 / 7) ** stage;
   const charge = zombie
-    ? 3.15 +
-      0.32 * (base - 2) +
-      0.18 * extra +
-      Math.floor((maxHits - 1) / 6) * reloadSeconds
+    ? (3.15 + 0.32 * (base - 2) + Math.floor((base - 1) / 6) * reloadSeconds) *
+      pace
     : 0;
   return {
     look,

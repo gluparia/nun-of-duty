@@ -724,3 +724,315 @@ dialog button:focus-visible {
 #game:has(canvas[data-travel]) ~ #hud :is(#notice, #mag:not(:has(.loading))) {
   visibility: hidden;
 }
+
+/* Scores keep the game visible and the replay action within easy reach. */
+#show-scores {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  min-height: 0;
+  color: var(--gold);
+  box-shadow: none;
+  border: none;
+  background: transparent;
+  width: auto;
+  letter-spacing: 1px;
+  font-size: 16px;
+}
+#show-scores svg {
+  width: 20px;
+  height: 20px;
+}
+#show-scores[hidden],
+#entry.done label,
+#entry.done .entry-line {
+  display: none;
+}
+#menu.with-scores {
+  box-sizing: border-box;
+  width: min(
+    810px,
+    calc(100vw - 42px - env(safe-area-inset-left) - env(safe-area-inset-right))
+  );
+  max-width: none;
+  max-height: calc(
+    100dvh - 16px - env(safe-area-inset-bottom) - env(safe-area-inset-top)
+  );
+  padding: clamp(10px, 3.6dvh, 25px) clamp(14px, 3vw, 32px);
+  overflow: auto;
+}
+#menu.with-scores[open] {
+  display: grid;
+  grid-template-columns: 1fr 1.08fr;
+  gap: clamp(12px, 3vw, 32px);
+  align-items: center;
+}
+.with-scores .game-title {
+  flex-direction: row;
+  justify-content: center;
+  font-size: clamp(15px, 2.4vw, 20px);
+}
+.with-scores .game-title img {
+  width: clamp(32px, 11dvh, 55px);
+  height: auto;
+}
+.with-scores #result {
+  margin: 5px 0 10px;
+  font-size: 19px;
+}
+#entry {
+  margin-top: 8px;
+  text-align: left;
+}
+#entry label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 16px;
+}
+.entry-line {
+  display: flex;
+  gap: 7px;
+}
+#player {
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 18px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dbbc7a99;
+  color: inherit;
+  border-radius: 3px;
+  background: #050913;
+  padding: 6px 10px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#player:focus {
+  outline: 2px solid var(--gold);
+}
+#entry-note {
+  margin-top: 6px;
+  color: #cbd2e3;
+  font-size: 16px;
+  line-height: 1.15;
+}
+#entry.done #entry-note {
+  color: var(--gold);
+  text-align: center;
+  font-size: 19px;
+}
+#save-score {
+  width: auto;
+  margin: 0;
+  padding-inline: 12px;
+  background: #352718;
+  color: var(--gold);
+}
+#scoreboard {
+  min-width: 0;
+  border-left: 1px solid #dbbc7a60;
+  padding-left: clamp(12px, 3vw, 32px);
+}
+#scoreboard header,
+#scoreboard footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#scoreboard header {
+  padding-bottom: 9px;
+  border-bottom: 1px solid #dbbc7a88;
+  color: var(--gold);
+}
+#score-title {
+  font:
+    700 clamp(16px, 2.4vw, 22px) Cinzel,
+    serif;
+}
+#expiry {
+  color: #ccd4e5;
+  font-size: 15px;
+  line-height: 1.1;
+  padding: 0 5px;
+  text-wrap: balance;
+}
+#scoreboard footer button {
+  flex-shrink: 0;
+}
+#pages {
+  font-size: 16px;
+  color: #ccd4e5;
+  letter-spacing: 0.05em;
+}
+#score-list {
+  padding: 0;
+  margin: 6px 0;
+  list-style: none;
+}
+#score-list li {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr) auto minmax(3em, auto);
+  align-items: center;
+  text-align: left;
+  min-height: clamp(29px, 11dvh, 42px);
+  padding-right: 5px;
+  gap: 6px;
+  font-size: clamp(17px, 2.4vw, 21px);
+  border-bottom: 1px solid #ddc69820;
+}
+#score-list span {
+  text-align: center;
+  color: #adbbd3;
+}
+#score-list bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#score-list time {
+  color: #bec8dc;
+  font-size: 15px;
+  white-space: nowrap;
+}
+#score-list b {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+#score-list li:first-child span {
+  color: var(--gold);
+}
+#score-list li.mine {
+  background: #8e1e2c80;
+  color: var(--gold);
+}
+#scoreboard footer button {
+  width: 44px;
+  min-height: 0;
+  height: 40px;
+  margin: 0;
+  display: grid;
+}
+#scoreboard button:disabled,
+#save-score:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#board-status:not(:empty) {
+  padding: 22px 0;
+  color: #d5daeb;
+}
+#retry:not([hidden]) {
+  margin: 0 0 12px;
+  min-height: 36px;
+  width: 100%;
+}
+@media (max-height: 340px) {
+  #menu.with-scores {
+    padding-block: 8px;
+  }
+  .with-scores #menu-heading {
+    display: inline-block;
+    font-size: 19px;
+    vertical-align: middle;
+  }
+  .with-scores #result {
+    display: inline-block;
+    margin: 5px 4px;
+    font-size: 16px;
+    vertical-align: middle;
+  }
+  #show-scores {
+    margin: 0;
+    height: 32px;
+  }
+  #entry {
+    margin-top: 0;
+  }
+  #entry-note {
+    font-size: 15px;
+  }
+  #entry label {
+    margin-bottom: 2px;
+  }
+  #scoreboard header {
+    padding-bottom: 4px;
+  }
+  #score-list {
+    margin: 3px 0;
+  }
+  #score-list li {
+    min-height: clamp(22px, 10dvh, 31px);
+  }
+  #menu.with-scores button {
+    min-height: 0;
+    height: 36px;
+  }
+  #scoreboard footer button {
+    height: 32px;
+  }
+}
+@media (max-height: 249px) {
+  #menu.with-scores .game-title {
+    display: none;
+  }
+  #menu.with-scores {
+    padding-block: 4px;
+  }
+  #menu.with-scores #menu-heading {
+    font-size: 16px;
+    margin-inline: 0;
+  }
+  #menu.with-scores #result {
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    margin: 3px 1px;
+    line-height: 1.1;
+  }
+  #menu:not(.with-scores) .game-title {
+    display: inline-flex;
+    font-size: 14px;
+    vertical-align: middle;
+  }
+  #menu:not(.with-scores) .game-title img {
+    width: 28px;
+  }
+  #menu:not(.with-scores) #menu-heading {
+    font-size: 16px;
+  }
+  #menu:not(.with-scores) button {
+    margin: 3px 0 0;
+    width: 31%;
+    min-height: 36px;
+    height: 36px;
+    vertical-align: middle;
+    font-size: 15px;
+    letter-spacing: 1px;
+  }
+  .with-scores #score-list li {
+    min-height: 20px;
+  }
+}
+@media (max-width: 525px) {
+  #menu.with-scores[open] {
+    grid-template-columns: 1fr;
+  }
+  #scoreboard {
+    border: 0;
+    padding: 0;
+  }
+}
+
+#menu.with-scores #resume[hidden] + #restart {
+  width: 100%;
+  margin-inline: 0;
+}
+#entry-note {
+  text-wrap: balance;
+}
+#summary {
+  min-width: 0;
+}

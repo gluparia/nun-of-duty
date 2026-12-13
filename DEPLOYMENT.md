@@ -14,6 +14,12 @@ npm run check
 
 The check runs lint, type checks, unit tests, a production build and browser tests. On Linux, install the browser system dependencies as well. For a build alone, run `npm run build`. To inspect it locally, run `npm run preview`.
 
+## Score service
+
+Use a separate persistent service for a shared leaderboard. The local development and preview servers provide their own temporary database. The default production endpoint is `./api/scores`. To use a separate HTTPS origin, set `SCORE_ENDPOINT` to its public endpoint before the build. Vite writes this URL to `score-service.json`. Keep credentials out of this file.
+
+The portable [service module](server/scores.js) handles GET, POST and OPTIONS. Initialize its schema in SQLite. Run each leaderboard operation in a single transaction, supplying the server time in milliseconds. Schedule the returned next expiry and run `prune` at that time. Use its return value to schedule the following deletion. Allow only the intended game origins for cross-origin requests.
+
 ## Publish
 
 Upload only the contents of `dist/`. Keep `index.html` and the `assets/` directory together. If your host supports cache controls, let browsers revalidate the HTML so it always points to the current versioned assets. Everything in the output is public. Keep credentials and hosting configuration outside the build.

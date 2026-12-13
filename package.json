@@ -8,7 +8,7 @@
     "preview": "vite preview",
     "test": "node --test",
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:browser",
-    "lint": "oxlint --deny-warnings src tests test playwright.config.ts",
+    "lint": "oxlint --deny-warnings src server tests test vite.config.js playwright.config.ts",
     "typecheck": "tsc --noEmit",
     "test:browser": "playwright test"
   },

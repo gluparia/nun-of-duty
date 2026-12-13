@@ -6,7 +6,8 @@ Aim at the figures emerging from cover in a moonlit churchyard. The 60-second cl
 
 ## Controls
 
-- On iPhone or iPad, tap anywhere in the game and choose Allow if Safari asks for motion access. Safari requires a gesture for the permission request and can reject an automatic request without showing a prompt. Other browsers start tilt aiming on load when supported. Hold the device in a comfortable position as the first reading sets the center. Pause and resume to recalibrate.
+- On iPhone or iPad, tap anywhere in the game and choose Allow if Safari asks for motion access. Safari requires a gesture for the permission request and can reject an automatic request without showing a prompt. Other browsers start tilt aiming on load when supported.
+- Hold the phone comfortably as you grant access. Turn left or right like a camera and tip up or down. The scene moves under the centered crosshair and stays in place when you stop. Pause and resume to use a new hand position for the current view.
 - Drag on the scene to aim with a mouse or touchscreen. Tap the red button or press Space to fire.
 - Tap the circular arrow or press R to reload early. Tap pause or press Escape to pause.
 
@@ -20,13 +21,15 @@ Use Node 24 LTS and npm 11. From this checkout, run `npm ci` then `npm run dev`.
 
 The TypeScript renderer, animation loop and lifecycle modules manage pixel density, elapsed time, visibility, WebGL recovery and teardown. The JavaScript game modules build the scene and map motion and pointer events to the camera. The round simulation is independent of the renderer. The HUD and pause menu use HTML so that touch controls size independently of the drawing buffer.
 
+Motion aiming uses the direction of the rear camera derived from device orientation. Heading and elevation are relative to the initial pose. Tracking the camera direction lets portrait and landscape share the same controls. When starting nearly flat, the screen's top edge supplies a stable direction instead. If the browser supplies only gravity, lean sideways to aim horizontally. Gravity alone cannot measure turning left or right. Once a valid orientation arrives, gravity readings no longer affect aim.
+
 The church, cemetery and figures use procedural geometry. A seeded layout and baked vertex lighting reduce asset downloads and draw calls at the cost of some startup work. A smaller subset of scene triangles handles cover during hit tests. The renderer adjusts resolution to frame rate and caps the total pixel count.
 
 ## Verification
 
 Install the Playwright browsers with `npx playwright install chromium firefox webkit`. On Linux, install the corresponding system libraries. Run `npm run check` for lint, TypeScript checks, simulation and resolution tests, production build and browser tests. Run locally or on authorized self-hosted infrastructure.
 
-Playwright checks both orientations, firing, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips the gameplay scenario when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
+Unit tests cover turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks both orientations, firing, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips the gameplay scenario when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
 
 ## Publishing
 

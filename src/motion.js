@@ -10,12 +10,18 @@ function isAppleTouchDevice(nav) {
 
 export function startMotion(target, signal, onMotion, notify) {
   const motion = target.DeviceMotionEvent;
-  if (!motion || signal.aborted) return;
+  const orientation = target.DeviceOrientationEvent;
+  if ((!motion && !orientation) || signal.aborted) return;
+  // Safari shares the motion and orientation grant. Ask once per gesture.
+  const sensor =
+    typeof orientation?.requestPermission === "function" ? orientation : motion;
   const options = { signal, capture: true, passive: true };
   const appleTouch = isAppleTouchDevice(target.navigator);
 
   function listen() {
-    target.addEventListener("devicemotion", onMotion, { signal });
+    if (orientation)
+      target.addEventListener("deviceorientation", onMotion, { signal });
+    if (motion) target.addEventListener("devicemotion", onMotion, { signal });
   }
 
   function waitForTap() {
@@ -41,7 +47,7 @@ export function startMotion(target, signal, onMotion, notify) {
   async function request(fromGesture) {
     let permission;
     try {
-      permission = await motion.requestPermission();
+      permission = await sensor.requestPermission();
     } catch (error) {
       if (signal.aborted) return;
       if (!fromGesture && error?.name === "NotAllowedError")
@@ -60,7 +66,7 @@ export function startMotion(target, signal, onMotion, notify) {
       );
   }
 
-  if (typeof motion.requestPermission !== "function") return listen();
+  if (typeof sensor?.requestPermission !== "function") return listen();
   if (appleTouch) return waitForTap();
   return request(false);
 }

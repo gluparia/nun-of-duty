@@ -1,3 +1,4 @@
+import { createAimTracker } from "./aim.js";
 import { startMotion } from "./motion.js";
 import { report } from "./start.js";
 import { createRenderer } from "./renderer.ts";
@@ -22,8 +23,8 @@ let s = round(),
   kick = 0,
   drag = null,
   tilt = false,
-  base = null,
   timeout;
+const tracker = createAimTracker();
 startMotion(window, controls.signal, aimWithMotion, message);
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(54, 1, 0.04, 125);
@@ -59,9 +60,6 @@ const ray = new T.Raycaster(),
 const clamp = T.MathUtils.clamp;
 const view = createRenderer(canvas, camera);
 const { renderer } = view;
-listen(window, "resize", () => {
-  base = null;
-});
 function target() {
   if (s.fall || !actor.visible) return false;
   ray.setFromCamera(center, camera);
@@ -159,7 +157,7 @@ function pause() {
 }
 function resume() {
   if (!s.time) return;
-  base = null;
+  tracker.reset();
   s.paused = false;
 
   menu.close();
@@ -192,10 +190,14 @@ canvas.onpointermove = (e) => {
   aimX = clamp(aimX - dx * k, -0.38, 0.38);
   aimY = clamp(aimY - dy * k, -0.31, 0.19);
   drag = [e.clientX, e.clientY, e.pointerId];
-  base = null;
+  tracker.reset();
   if (dx || dy) s.running = true;
 };
-canvas.onlostpointercapture = () => (drag = null);
+function endDrag(e) {
+  if (drag?.[2] === e.pointerId) drag = null;
+}
+for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
+  listen(canvas, event, endDrag);
 listen(window, "keydown", (e) => {
   if (e.repeat) return;
   if (e.key === "Escape" && !s.paused) {
@@ -211,33 +213,21 @@ listen(window, "keydown", (e) => {
   if (e.code === "KeyR") reload();
 });
 function aimWithMotion(e) {
-  if (drag || s.paused || document.hidden || !e.accelerationIncludingGravity)
-    return;
-  const { x, y, z } = e.accelerationIncludingGravity;
-  const len = Math.hypot(x, y, z);
-  if (!len || ![x, y, z].every(Number.isFinite)) return;
+  if (drag || s.paused || document.hidden) return;
+  const result = tracker.sample(
+    e,
+    screen.orientation?.angle ?? window.orientation ?? 0,
+    aimX,
+    aimY,
+  );
+  if (!result) return;
   if (!tilt) {
     tilt = true;
-    message("Tilt to aim");
+    message("Move your phone to aim");
   }
-  const a =
-    ((screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI) / 180;
-  const up = y * Math.cos(a) + x * Math.sin(a);
-  // Some platforms invert the gravity vector. Calibrate while the device is upright.
-  const sign = base?.sign ?? (Math.sign(up) || 1);
-  const roll = (sign * (x * Math.cos(a) - y * Math.sin(a))) / len;
-  const elevation = Math.atan2(sign * z, sign * up);
-  if (!base) {
-    base = { sign, roll, elevation, aimX, aimY };
-  }
-  const delta = elevation - base.elevation;
-  aimX = clamp(base.aimX + (roll - base.roll) * 1.35, -0.38, 0.38);
-  aimY = clamp(
-    base.aimY - Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.85,
-    -0.31,
-    0.19,
-  );
-  if (Math.hypot(aimX - base.aimX, aimY - base.aimY) > 0.045) s.running = true;
+  aimX = result.yaw;
+  aimY = result.pitch;
+  if (result.moved) s.running = true;
 }
 let clock = 0;
 function draw(dt) {
@@ -280,11 +270,7 @@ function cleanup() {
   clearTimeout(timeout);
   for (const button of document.querySelectorAll("button"))
     button.onclick = null;
-  canvas.onpointerdown =
-    canvas.onpointermove =
-    canvas.onlostpointercapture =
-    menu.oncancel =
-      null;
+  canvas.onpointerdown = canvas.onpointermove = menu.oncancel = null;
   audio?.close();
   const assets = new Set([cover.geometry]);
   scene.traverse((item) => {

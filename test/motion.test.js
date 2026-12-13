@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { startMotion } from "../src/motion.js";
 
-async function setup(api, navigator) {
+async function setup(api, navigator, orientation) {
   const target = new EventTarget();
   target.DeviceMotionEvent = api;
+  target.DeviceOrientationEvent = orientation;
   target.navigator = navigator;
   const controller = new AbortController();
   const received = [];
@@ -127,4 +128,37 @@ test("waits for activation and respects an iPhone denial", async () => {
   assert.equal(calls, 1);
   assert.match(notices.at(-1), /blocked/);
   assert.deepEqual(received, []);
+});
+
+test("one iOS grant enables both sensors and teardown removes both", async () => {
+  let requests = 0;
+  const api = {
+    requestPermission: async () => {
+      requests++;
+      return "granted";
+    },
+  };
+  const { emit, received, controller } = await setup(
+    api,
+    { userAgent: "iPhone" },
+    api,
+  );
+  emit("deviceorientation");
+  assert.equal(requests, 0);
+  emit("touchend");
+  emit("click");
+  await Promise.resolve();
+  emit("deviceorientation");
+  emit("devicemotion");
+  controller.abort();
+  emit("deviceorientation");
+  emit("devicemotion");
+  assert.equal(requests, 1);
+  assert.deepEqual(received, ["deviceorientation", "devicemotion"]);
+});
+
+test("orientation alone works without a motion API", async () => {
+  const { emit, received } = await setup(undefined, {}, {});
+  emit("deviceorientation");
+  assert.deepEqual(received, ["deviceorientation"]);
 });

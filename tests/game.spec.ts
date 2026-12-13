@@ -92,19 +92,26 @@ test("motion starts on the first tap on iOS and on load where supported", async 
       for (const name of ["touchend", "click"]) {
         window.addEventListener(name, activate, true);
       }
-      Object.defineProperty(window, "DeviceMotionEvent", {
-        configurable: true,
-        value: {
-          requestPermission: async () => {
-            document.documentElement.dataset.motionRequested = String(++calls);
-            if (appleTouch && !inGesture && !navigator.userActivation?.isActive)
-              return "denied";
-            if (gestureRequired && !appleTouch && calls === 1)
-              throw new DOMException("Requires a gesture", "NotAllowedError");
-            return "granted";
+      for (const name of ["DeviceMotionEvent", "DeviceOrientationEvent"])
+        Object.defineProperty(window, name, {
+          configurable: true,
+          value: {
+            requestPermission: async () => {
+              document.documentElement.dataset.motionRequested = String(
+                ++calls,
+              );
+              if (
+                appleTouch &&
+                !inGesture &&
+                !navigator.userActivation?.isActive
+              )
+                return "denied";
+              if (gestureRequired && !appleTouch && calls === 1)
+                throw new DOMException("Requires a gesture", "NotAllowedError");
+              return "granted";
+            },
           },
-        },
-      });
+        });
     },
     { appleTouch, gestureRequired },
   );
@@ -131,20 +138,33 @@ test("motion starts on the first tap on iOS and on load where supported", async 
   );
   await expect(page.locator("#tilt")).toHaveCount(0);
   await page.evaluate(() => {
-    const sample = (x: number, y: number, z: number) =>
+    const orient = (alpha: number, beta: number) =>
       window.dispatchEvent(
-        Object.assign(new Event("devicemotion"), {
-          accelerationIncludingGravity: { x, y, z },
+        Object.assign(new Event("deviceorientation"), {
+          alpha,
+          beta,
+          gamma: 0,
         }),
       );
-    // Sensor coordinates follow the device's natural orientation. In WebKit
-    // a portrait viewport can be rotated relative to the virtual hardware.
-    const angle =
-      ((screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI) / 180;
-    const right = Math.cos(angle);
-    const up = Math.sin(angle);
-    sample(9 * up, 9 * right, 0);
-    sample(9 * up - 1.08 * right, 9 * right + 1.08 * up, 1.26);
+    // Pan right through 0 degrees and lower the camera slightly. Returning
+    // to stationary gravity and resizing Safari must leave this view intact.
+    orient(2, 80);
+    orient(354, 73);
+    window.dispatchEvent(new Event("resize"));
+    window.dispatchEvent(
+      Object.assign(new Event("devicemotion"), {
+        accelerationIncludingGravity: { x: 0, y: 9.8, z: 0 },
+      }),
+    );
   });
-  await expect(page.locator("#reticle")).toHaveClass(/lock/);
+  const reticle = page.locator("#reticle");
+  await expect(reticle).toHaveClass(/lock/);
+  const offset = await reticle.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return Math.hypot(
+      box.x + box.width / 2 - innerWidth / 2,
+      box.y + box.height / 2 - innerHeight / 2,
+    );
+  });
+  expect(offset).toBeLessThan(1);
 });

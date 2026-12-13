@@ -12,6 +12,6 @@
 
 ## Production target
 
-Deploy Nun of duty to the existing public ChatGPT Site `appgprj_6b1dd0144c088191953cdac1d538fa87` at https://nunofduty.giorgioluparia.com. Use the project ID in `.openai/hosting.json` and verify it against this ID before publishing. The original Site slug is `cube-gluparia`. Never create a second Site for a release or choose a target by display name alone.
+Deploy Nun of duty to the existing public ChatGPT Site `appgprj_6b1e4e6795c08191bc78387ccd5f5dcb` at https://nunofduty.giorgioluparia.com. Use the project ID in `.openai/hosting.json` and verify it against this ID before publishing. The production Site slug is `nun-of-duty`. Never create a second Site for a release or choose a target by display name alone.
 
 Follow the [release procedure](README.md#publishing). Preserve the public audience and custom domain. Use the public Sites deployment flow. GitHub repository visibility is independent of the game's audience.

@@ -33,10 +33,10 @@ Playwright checks both orientations, firing, pausing, restarting, WebGL recovery
 | Production setting | Value |
 | --- | --- |
 | Source | [gluparia/3d-game](https://github.com/gluparia/3d-game), branch `main` |
-| Existing ChatGPT Site | Nun of duty, project `appgprj_6b1dd0144c088191953cdac1d538fa87` |
+| Existing ChatGPT Site | Nun of duty, project `appgprj_6b1e4e6795c08191bc78387ccd5f5dcb` |
 | Audience | Public, playable without signing in |
 | Game | https://nunofduty.giorgioluparia.com |
-| Original Sites URL | https://cube-gluparia.amiablemite2.chatgpt.site |
+| Default Sites URL | https://nun-of-duty.amiablemite2.chatgpt.site |
 | Hosting manifest | `.openai/hosting.json`, static directory `dist` |
 
 1. Start from GitHub main and inspect the working tree. Follow [AGENTS.md](AGENTS.md). Install locked dependencies with `npm ci`, install the test browsers, and run `npm run check`. Inspect the screenshots for visual changes and report any unavailable tests.

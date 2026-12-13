@@ -115,8 +115,14 @@ test("requests motion on load and aims without a button", async ({
           accelerationIncludingGravity: { x, y, z },
         }),
       );
-    sample(0, 9, 0);
-    sample(-1.08, 9, 1.26);
+    // Sensor coordinates follow the device's natural orientation. In WebKit
+    // a portrait viewport can be rotated relative to the virtual hardware.
+    const angle =
+      ((screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI) / 180;
+    const right = Math.cos(angle);
+    const up = Math.sin(angle);
+    sample(9 * up, 9 * right, 0);
+    sample(9 * up - 1.08 * right, 9 * right + 1.08 * up, 1.26);
   });
   await expect(page.locator("#reticle")).toHaveClass(/lock/);
 });

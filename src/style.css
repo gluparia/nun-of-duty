@@ -90,8 +90,7 @@ button {
 button:active {
   transform: scale(0.94);
 }
-button:hover,
-#tilt[aria-pressed="true"] {
+button:hover {
   color: var(--gold);
   border-color: var(--gold);
   background-color: #31283a;
@@ -389,11 +388,6 @@ dialog button {
   }
 }
 @media (max-width: 520px) {
-  #tilt {
-    position: fixed;
-    right: var(--inset);
-    top: calc(max(env(safe-area-inset-top), var(--inset)) + 51px);
-  }
   #timer {
     left: 54%;
   }

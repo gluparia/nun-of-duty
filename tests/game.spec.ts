@@ -69,3 +69,54 @@ test("explains missing WebGL", async ({ page }) => {
   await page.goto("./");
   await expect(page.getByRole("alert")).toContainText("WebGL 2 is unavailable");
 });
+
+test("requests motion on load and aims without a button", async ({
+  page,
+  browserName,
+}) => {
+  const gestureRequired = browserName === "webkit";
+  await page.addInitScript((needsGesture) => {
+    let calls = 0;
+    Object.defineProperty(window, "DeviceMotionEvent", {
+      configurable: true,
+      value: {
+        requestPermission: async () => {
+          document.documentElement.dataset.motionRequested = String(++calls);
+          if (needsGesture && calls === 1)
+            throw new DOMException("Requires a gesture", "NotAllowedError");
+          return "granted";
+        },
+      },
+    });
+  }, gestureRequired);
+  await page.goto("./");
+  test.skip(
+    await page.getByText(/WebGL 2 is unavailable/).isVisible(),
+    "WebGL unavailable",
+  );
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-motion-requested",
+    "1",
+  );
+  if (gestureRequired) {
+    const canvas = page.locator("canvas");
+    if (test.info().project.use.hasTouch) await canvas.tap();
+    else await canvas.click();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-motion-requested",
+      "2",
+    );
+  }
+  await expect(page.locator("#tilt")).toHaveCount(0);
+  await page.evaluate(() => {
+    const sample = (x: number, y: number, z: number) =>
+      window.dispatchEvent(
+        Object.assign(new Event("devicemotion"), {
+          accelerationIncludingGravity: { x, y, z },
+        }),
+      );
+    sample(0, 9, 0);
+    sample(-1.08, 9, 1.26);
+  });
+  await expect(page.locator("#reticle")).toHaveClass(/lock/);
+});

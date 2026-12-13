@@ -6,7 +6,7 @@ Aim at the figures emerging from cover in a moonlit churchyard. The 60-second cl
 
 ## Controls
 
-- Tap the phone icon, grant motion permission if prompted, and hold the device in a comfortable starting position. Tilt to move the view. Toggle motion off and on to recalibrate.
+- Tilt aiming starts automatically when the game loads. If your browser requires a gesture, tap anywhere in the game to request motion access. Allow access if prompted. Hold the device in a comfortable position as the first reading sets the center. Pause and resume to recalibrate.
 - Drag on the scene to aim with a mouse or touchscreen. Tap the red button or press Space to fire.
 - Tap the circular arrow or press R to reload early. Tap pause or press Escape to pause.
 

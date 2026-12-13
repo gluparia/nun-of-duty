@@ -1,3 +1,4 @@
+import { startMotion } from "./motion.js";
 import { report } from "./start.js";
 import { createRenderer } from "./renderer.ts";
 import { createLoop } from "./loop.ts";
@@ -13,6 +14,17 @@ const canvas = document.querySelector("canvas");
 const controls = new AbortController();
 const listen = (el, type, listener) =>
   el.addEventListener(type, listener, { signal: controls.signal });
+let s = round(),
+  pitch = 0,
+  yaw = 0,
+  aimX = 0,
+  aimY = 0,
+  kick = 0,
+  drag = null,
+  tilt = false,
+  base = null,
+  timeout;
+startMotion(window, controls.signal, aimWithMotion, message);
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(54, 1, 0.04, 125);
 camera.position.set(0, 1.65, 0);
@@ -42,16 +54,6 @@ const specks = new T.Points(
   }),
 );
 scene.add(specks);
-let s = round(),
-  pitch = 0,
-  yaw = 0,
-  aimX = 0,
-  aimY = 0,
-  kick = 0,
-  drag = null,
-  tilt = false,
-  base = null,
-  timeout;
 const ray = new T.Raycaster(),
   center = new T.Vector2();
 const clamp = T.MathUtils.clamp;
@@ -207,44 +209,16 @@ listen(window, "keydown", (e) => {
   }
   if (e.code === "KeyR") reload();
 });
-let check;
-function toggleTilt(on) {
-  tilt = on;
-  base = null;
-  clearTimeout(check);
-  $("tilt").setAttribute("aria-pressed", String(on));
-  $("tilt").title = on ? "Disable tilt aiming" : "Enable tilt aiming";
-  $("tilt").setAttribute("aria-label", $("tilt").title);
-  if (on)
-    check = setTimeout(() => {
-      toggleTilt(false);
-      message("Motion unavailable · Drag to aim");
-    }, 2000);
-}
-$("tilt").onclick = async () => {
-  if (tilt) {
-    toggleTilt(false);
-    message("Drag to aim");
+function aimWithMotion(e) {
+  if (drag || s.paused || document.hidden || !e.accelerationIncludingGravity)
     return;
-  }
-  try {
-    if (
-      !window.DeviceMotionEvent ||
-      (DeviceMotionEvent.requestPermission &&
-        (await DeviceMotionEvent.requestPermission()) !== "granted")
-    )
-      throw Error();
-    toggleTilt(true);
-  } catch {
-    message("Motion unavailable · Drag to aim");
-  }
-};
-listen(window, "devicemotion", (e) => {
-  if (!tilt || drag || s.paused || !e.accelerationIncludingGravity) return;
   const { x, y, z } = e.accelerationIncludingGravity;
   const len = Math.hypot(x, y, z);
-  if (!len || [x, y, z].includes(null)) return;
-  clearTimeout(check);
+  if (!len || ![x, y, z].every(Number.isFinite)) return;
+  if (!tilt) {
+    tilt = true;
+    message("Tilt to aim");
+  }
   const a =
     ((screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI) / 180;
   const up = y * Math.cos(a) + x * Math.sin(a);
@@ -254,8 +228,6 @@ listen(window, "devicemotion", (e) => {
   const elevation = Math.atan2(sign * z, sign * up);
   if (!base) {
     base = { sign, roll, elevation, aimX, aimY };
-    if (!$("tilt").dataset.used) message("Tilt to aim");
-    $("tilt").dataset.used = "true";
   }
   const delta = elevation - base.elevation;
   aimX = clamp(base.aimX + (roll - base.roll) * 1.35, -0.38, 0.38);
@@ -265,7 +237,7 @@ listen(window, "devicemotion", (e) => {
     0.19,
   );
   if (Math.hypot(aimX - base.aimX, aimY - base.aimY) > 0.045) s.running = true;
-});
+}
 let clock = 0;
 function draw(dt) {
   if (s.paused) return;
@@ -289,7 +261,7 @@ function draw(dt) {
   shade.position.set(pos.x, 0.049, pos.z);
   specks.position.y = 0.36 * Math.sin(clock * 0.67);
   specks.position.x = 0.46 * Math.sin(clock * 0.35);
-  const f = 1 - Math.exp(-dt * (tilt ? 10 : 26));
+  const f = 1 - Math.exp(-dt * (tilt && !drag ? 10 : 26));
   pitch += (aimY - pitch) * f;
   yaw += (aimX - yaw) * f;
   camera.rotation.set(0.048 + pitch + kick, yaw, 0);
@@ -304,7 +276,6 @@ function draw(dt) {
 const loop = createLoop(draw, view.adapt);
 function cleanup() {
   controls.abort();
-  clearTimeout(check);
   clearTimeout(timeout);
   for (const button of document.querySelectorAll("button"))
     button.onclick = null;

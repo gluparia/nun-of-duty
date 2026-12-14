@@ -17,7 +17,9 @@ function fixture(t) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   db.exec(schema);
-  return (sql, ...args) => db.prepare(sql).all(...args);
+  const run = (sql, ...args) => db.prepare(sql).all(...args);
+  migrateScores(run);
+  return run;
 }
 const entry = (score, name = "Ada") => ({
   run: crypto.randomUUID(),
@@ -45,28 +47,82 @@ test("the top 50 entries survive and earlier runs win ties", (t) => {
   ]);
 });
 
-test("a new run replaces the same name in the same mode, resets expiry and changes rank even for a lower score", (t) => {
+test("a lower score takes over only when the best expires, without a new date", (t) => {
   const sql = fixture(t);
-  leaderboard(sql, 1, entry(900, "Sofìa B"));
+  const first = entry(900, "Sofìa B");
+  const second = submission(entry(40, "  SOFI\u0300A  B "));
+  leaderboard(sql, 1, first);
   leaderboard(sql, 2, entry(500, "Luca"));
-  const replacement = submission(entry(40, "  SOFI\u0300A  B "));
-  const { board, next } = leaderboard(sql, 3, replacement);
-  assert.equal(board.rank, 2);
-  assert.equal(next, 2 + lifetime);
+  const { board, next } = leaderboard(sql, 3, second);
+  assert.equal(board.rank, 1);
+  assert.equal(board.modeRank, 1);
+  assert.equal(next, lifetime + 1);
+  assert.equal(board.refreshAfter, lifetime - 2);
   assert.deepEqual(board.entries, [
+    { name: "Sofìa B", score: 900, submittedAt: 1, mode: "drag" },
     { name: "Luca", score: 500, submittedAt: 2, mode: "drag" },
+  ]);
+  assert.deepEqual(leaderboard(sql, lifetime).board.entries, board.entries);
+  assert.equal(prune(sql, lifetime + 1), lifetime + 2);
+  assert.deepEqual(leaderboard(sql, lifetime + 1).board.entries, [
+    board.entries[1],
     { name: "SOFÌA B", score: 40, submittedAt: 3, mode: "drag" },
   ]);
-  assert.equal(sql("SELECT count(*) AS n FROM scores")[0].n, 2);
-  const better = leaderboard(sql, 4, entry(950, "Sofìa B"));
-  assert.equal(better.board.rank, 1);
-  assert.equal(better.board.entries.length, 2);
-  assert.equal(better.board.entries[0].score, 950);
-  assert.equal(leaderboard(sql, lifetime + 3).board.entries.length, 1);
-  assert.equal(prune(sql, lifetime + 4), null);
+  assert.equal(prune(sql, lifetime + 2), lifetime + 3);
+  assert.equal(prune(sql, lifetime + 3), null);
 });
 
-test("a read removes old duplicates and keeps the most recent name on timestamp ties", (t) => {
+test("promotions use the best remaining score for the same name and control only", (t) => {
+  const sql = fixture(t);
+  const save = (at, score, mode = "mouse") =>
+    leaderboard(sql, at, { ...entry(score), mode });
+  save(10, 900);
+  save(11, 350);
+  save(12, 790);
+  save(13, 200);
+  save(14, 610, "tilt");
+  save(15, 310, "drag");
+  const scores = (at) =>
+    leaderboard(sql, lifetime + at).board.entries.map((r) => r.score);
+  assert.deepEqual(scores(9), [900, 610, 310]);
+  assert.deepEqual(scores(10), [790, 610, 310]);
+  assert.deepEqual(scores(12), [610, 310, 200]);
+  assert.deepEqual(scores(13), [610, 310]);
+  assert.deepEqual(scores(15), []);
+});
+
+test("delayed cleanup skips expired reserves and retries never extend a score", (t) => {
+  const sql = fixture(t);
+  const keep = (at, score) => ({ ...entry(score), validUntil: lifetime + at });
+  const a = keep(1, 900),
+    b = keep(2, 700),
+    c = keep(3, 400);
+  for (const [i, row] of [a, b, c].entries()) leaderboard(sql, i + 1, row);
+  const retry = leaderboard(sql, 100, c);
+  assert.equal(retry.board.rank, 1);
+  assert.equal(retry.board.entries[0].score, 900);
+  assert.ok(leaderboard(sql, 101, { ...c, mode: "mouse" }).conflict);
+  assert.equal(leaderboard(sql, lifetime + 2).board.entries[0].submittedAt, 3);
+  assert.equal(prune(sql, lifetime + 3), null);
+});
+
+test("a new best supersedes older runs and equal scores keep the first tie position", (t) => {
+  const sql = fixture(t);
+  leaderboard(sql, 1, entry(50));
+  leaderboard(sql, 2, entry(40));
+  leaderboard(sql, 3, entry(90));
+  leaderboard(sql, 4, entry(90, "Bea"));
+  const equal = leaderboard(sql, 5, entry(90));
+  assert.equal(equal.board.rank, 1);
+  assert.equal(equal.board.entries[0].submittedAt, 3);
+  assert.deepEqual(
+    leaderboard(sql, lifetime + 3).board.entries.map((r) => r.submittedAt),
+    [4, 5],
+  );
+  assert.equal(prune(sql, lifetime + 5), null);
+});
+
+test("the higher score wins when two runs have the same timestamp", (t) => {
   const sql = fixture(t);
   for (const row of [entry(800), entry(20, "ada"), entry(55, "Luca")])
     sql(
@@ -79,19 +135,20 @@ test("a read removes old duplicates and keeps the most recent name on timestamp 
   const { board } = leaderboard(sql, 15);
   assert.deepEqual(
     board.entries.map((row) => row.score),
-    [55, 20],
+    [800, 55],
   );
   assert.equal(sql("SELECT count(*) AS n FROM scores")[0].n, 2);
 });
 
-test("a replacement on a full board never displaces another name", (t) => {
+test("a reserve on a full board never displaces another name", (t) => {
   const sql = fixture(t);
   for (let i = 1; i <= 50; i++) leaderboard(sql, 1, entry(i, "P" + i));
   const { board } = leaderboard(sql, 2, entry(0, "P50"));
-  assert.equal(board.rank, 50);
+  assert.equal(board.rank, 1);
   assert.equal(board.entries.length, 50);
-  assert.equal(board.entries[0].score, 49);
-  assert.equal(board.entries.at(-1).score, 0);
+  assert.equal(board.entries[0].score, 50);
+  assert.equal(board.entries.at(-1).score, 1);
+  assert.equal(leaderboard(sql, lifetime + 1).board.entries[0].score, 0);
 });
 
 test("retries do not extend expiry and a timer removes data even without players", (t) => {
@@ -257,7 +314,7 @@ test("existing scores gain Tilt once, preserving IDs, dates and subsequent contr
   migrateScores(sql);
   assert.deepEqual(
     sql("SELECT * FROM scores ORDER BY id").map((x) => ({ ...x })),
-    before.map((x) => ({ ...x, mode: "tilt" })),
+    before.map((x) => ({ ...x, mode: "tilt", reserve_for: null })),
   );
   leaderboard(sql, 5, entry(150, "Lea"));
   migrateScores(sql);
@@ -297,14 +354,14 @@ test("mode ranks keep the global tie order and a name can appear in each mode", 
   assert.equal(mouse.rank, 2);
   assert.equal(mouse.modeRank, 1);
   const changed = leaderboard(sql, 7, submission(entry(30, "  bEa "))).board;
-  assert.equal(changed.rank, 6);
-  assert.equal(changed.modeRank, 2);
+  assert.equal(changed.rank, 3);
+  assert.equal(changed.modeRank, 1);
   assert.deepEqual(
     changed.entries.filter((r) => r.name.toLowerCase() === "bea"),
     [
       { name: "bea", score: 420, mode: "mouse", submittedAt: 6 },
+      { name: "Bea", score: 350, mode: "drag", submittedAt: 2 },
       { name: "BEA", score: 300, mode: "tilt", submittedAt: 5 },
-      { name: "bEa", score: 30, mode: "drag", submittedAt: 7 },
     ],
   );
 });

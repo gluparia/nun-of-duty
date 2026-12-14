@@ -5,7 +5,7 @@ const modeColumn =
 export const schema = `CREATE TABLE IF NOT EXISTS scores (
   id INTEGER PRIMARY KEY, run TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL, score INTEGER NOT NULL, expires INTEGER NOT NULL,
-  ${modeColumn}
+  ${modeColumn}, reserve_for TEXT
 );
 CREATE TABLE IF NOT EXISTS redeemed (
   run TEXT PRIMARY KEY, expires INTEGER NOT NULL
@@ -15,10 +15,15 @@ CREATE INDEX IF NOT EXISTS redeemed_expiry ON redeemed(expires)`;
 // SQLite applies the new column's default to the existing leaderboard.
 // Keep old timestamps and IDs so expiry and the order of ties cannot change.
 export function migrateScores(sql) {
-  if (
-    !sql("PRAGMA table_info(scores)").some((column) => column.name === "mode")
-  )
+  const columns = sql("PRAGMA table_info(scores)").map((c) => c.name);
+  if (!columns.includes("mode"))
     sql("ALTER TABLE scores ADD COLUMN " + modeColumn);
+  if (!columns.includes("reserve_for"))
+    sql("ALTER TABLE scores ADD COLUMN reserve_for TEXT");
+  sql("CREATE INDEX IF NOT EXISTS score_expiry ON scores(expires)");
+  sql(
+    "CREATE INDEX IF NOT EXISTS score_reserves ON scores(reserve_for,score DESC,expires,id)",
+  );
 }
 
 function nextExpiry(sql, next) {
@@ -30,8 +35,23 @@ function nextExpiry(sql, next) {
       : Math.min(receipt, next);
 }
 
+// Names are normalized at submission. Use JS case folding for accented letters.
+const playerKey = (row) => row.mode + ":" + row.name.toLowerCase();
+
 function removeExpired(sql, now) {
-  sql("DELETE FROM scores WHERE expires <= ?", now);
+  // Delete all expired runs first, even after a delayed alarm. Promoting a
+  // reserve changes only its visibility, never its date or one-use run ID.
+  const removed = sql(
+    "DELETE FROM scores WHERE expires <= ? RETURNING name,mode,reserve_for",
+    now,
+  );
+  for (const row of removed) {
+    if (row.reserve_for !== null) continue;
+    sql(
+      "UPDATE scores SET reserve_for=NULL WHERE id=(SELECT id FROM scores WHERE reserve_for=? ORDER BY score DESC,expires,id LIMIT 1)",
+      playerKey(row),
+    );
+  }
   sql("DELETE FROM redeemed WHERE expires <= ?", now);
 }
 export function prune(sql, now) {
@@ -75,26 +95,42 @@ export function leaderboard(sql, now, entry) {
       entry.mode,
     );
   }
-  // At most 51 rows. Process in submission order so existing duplicates
-  // and new runs follow the same rule, even when timestamps match.
-  // JavaScript also handles accented letters that SQLite NOCASE misses.
-  const all = sql(
-    "SELECT id, name, score, run, expires, mode FROM scores ORDER BY id",
+  // At most 50 visible places and one incoming run. Later scores for the
+  // same player can take over only if they outlive the current best.
+  const candidates = sql(
+    "SELECT id,name,score,run,expires,mode FROM scores WHERE reserve_for IS NULL ORDER BY score DESC,expires,id",
   );
-  const latest = new Map();
-  for (const row of all)
-    latest.set(row.mode + ":" + row.name.toLowerCase(), row);
-  const rows = [...latest.values()]
-    .sort((a, b) => b.score - a.score || a.id - b.id)
-    .slice(0, 50);
-  if (rows.length < all.length) {
-    const kept = new Set(rows.map((row) => row.id));
-    for (const row of all)
-      if (!kept.has(row.id)) sql("DELETE FROM scores WHERE id = ?", row.id);
+  const best = new Map();
+  for (const row of candidates) {
+    const key = playerKey(row);
+    const leader = best.get(key);
+    if (!leader && best.size < 50) {
+      best.set(key, row);
+      continue;
+    }
+    if (!leader) {
+      // A displaced player no longer has a qualifying place in the top 50.
+      sql("DELETE FROM scores WHERE id=? OR reserve_for=?", row.id, key);
+      continue;
+    }
+    if (row.expires > leader.expires) {
+      sql("UPDATE scores SET reserve_for=? WHERE id=?", key, row.id);
+    } else {
+      sql("DELETE FROM scores WHERE id=?", row.id);
+    }
+    // A later, strictly higher score makes earlier lower reserves redundant.
+    // Keep equal scores for the earlier tie position and their separate dates.
+    const later = row.expires > leader.expires ? row : leader;
+    sql(
+      "DELETE FROM scores WHERE reserve_for=? AND score<? AND expires<=?",
+      key,
+      later.score,
+      later.expires,
+    );
   }
-  const rank = entry
-    ? rows.findIndex((row) => row.run === entry.run) + 1
-    : null;
+  const rows = [...best.values()];
+  // Point the saved-score UI at the best entry, including on a lower save.
+  const rank = entry ? rows.indexOf(best.get(playerKey(entry))) + 1 : null;
   const next = rows.length ? Math.min(...rows.map((row) => row.expires)) : null;
   return {
     next: nextExpiry(sql, next),

@@ -112,10 +112,12 @@ export function setupScores(menu, signal) {
     const position = all ? rank : filter === mode ? modeRank : 0;
     if (reveal && position) page = Math.floor((position - 1) / pageSize);
     if (ready) status.textContent = visible.length ? "" : ui.empty;
-    if (mine)
+    if (mine) {
+      const saved = mine.score > score ? ui.savedBest : ui.saved;
       note.textContent = all
-        ? ui.saved(rank, ui.all)
-        : ui.saved(modeRank, ui[mode]);
+        ? saved(rank, ui.all, mine.score)
+        : saved(modeRank, ui[mode], mine.score);
+    }
     for (const button of filters.children)
       button.setAttribute(
         "aria-pressed",
@@ -167,6 +169,7 @@ export function setupScores(menu, signal) {
     const timeout = setTimeout(() => current.abort(), 9000);
     get("retry").hidden = true;
     if (!entry) {
+      if (rank) note.textContent = "";
       ready = false;
       entries = [];
       rank = modeRank = 0;

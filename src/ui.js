@@ -36,6 +36,8 @@ export const labels = {
     unverified: "The server could not verify this score.",
     invalidName: "Use a name with letters or numbers, up to 18 characters.",
     saved: (rank, group) => "Score saved. " + group + " #" + rank,
+    savedBest: (rank, group, best) =>
+      "Saved. Best " + best + " · " + group + " #" + rank,
     outside: "Your score did not reach the top 50.",
     failed: "Couldn’t save. Try again.",
     previous: "Previous page",
@@ -118,6 +120,8 @@ export const labels = {
     unverified: "Il server non ha potuto verificare il punteggio.",
     invalidName: "Usa un nome con lettere o numeri, fino a 18 caratteri.",
     saved: (rank, group) => "Punteggio salvato. " + group + " n. " + rank,
+    savedBest: (rank, group, best) =>
+      "Salvato. Record " + best + " · " + group + " n. " + rank,
     outside: "Il punteggio non rientra nei primi 50.",
     failed: "Salvataggio non riuscito. Riprova.",
     previous: "Pagina precedente",

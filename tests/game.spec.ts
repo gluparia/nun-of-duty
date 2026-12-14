@@ -572,7 +572,9 @@ test("a headshot stops a charge and three contacts end a run", async ({
     await page.locator('[data-mode="mouse"]').click();
     await expect(page.locator("#score-list bdi")).toHaveText(["Iris"]);
     await page.locator('[data-mode="all"]').click();
-    await expect(page.locator("#score-list bdi").first()).toHaveText("Città D’Aosta");
+    await expect(page.locator("#score-list bdi").first()).toHaveText(
+      "Città D’Aosta",
+    );
     await expect(page.locator("#score-list small")).toHaveText([
       "Tilt",
       "Mouse",
@@ -629,7 +631,16 @@ test("a headshot stops a charge and three contacts end a run", async ({
     await waitForContacts(3);
     await expect(page.locator("#player")).toHaveValue("Città D’Aosta");
     await page.locator("#save-score").click();
-    await expect(page.locator("#score-list .mine b")).toHaveText("0");
+    await expect(page.locator("#entry-note")).toHaveText(
+      "Saved. Best " + points + " · Drag #7",
+    );
+    await expect(page.locator("#score-list .mine b")).toHaveText(
+      String(points),
+    );
+    await page.screenshot({
+      path: info.outputPath("lower-score.png"),
+      scale: "css",
+    });
     await expect(page.locator("#score-list li")).toHaveCount(2);
     await expect(page.locator("#score-list bdi")).toHaveText([
       "Ada",

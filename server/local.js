@@ -1,12 +1,19 @@
 import { sessions } from "./validation.js";
 import { DatabaseSync } from "node:sqlite";
-import { schema, leaderboard, scoresRequest, prune } from "./scores.js";
+import {
+  schema,
+  migrateScores,
+  leaderboard,
+  scoresRequest,
+  prune,
+} from "./scores.js";
 
 // Development and test sessions cannot write to the real scoreboard.
 export function localScores(server) {
   const db = new DatabaseSync(":memory:");
   db.exec(schema);
   const sql = (statement, ...args) => db.prepare(statement).all(...args);
+  migrateScores(sql);
   const secret = crypto.randomUUID();
   const verifier = sessions(secret);
   if (process.env.NOD_TEST_FIXTURES === "1") {

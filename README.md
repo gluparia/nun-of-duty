@@ -42,7 +42,7 @@ A body hit makes a metallic sound and uses ammunition. It causes no damage and d
 
 After a game, enter a public name of up to 18 characters and tap **Save**. You can play again without submitting. Open **High scores** from the pause menu to check the board. The board shows five scores per page. Each row includes the local date of submission beside the score. It opens at your rank when you qualify. The browser remembers the last submitted name in session storage for the current tab, including page reloads. If storage is unavailable, the name lasts until the page closes or reloads.
 
-The public board keeps up to 50 scores across all control modes. Each name can have one Tilt score, one Drag score and one Mouse score. A new submission replaces only the previous score for the same name and control mode, even if the new score is lower. Capitalization and extra spaces do not change the name. Earlier runs win ties. The server deletes each entry after 30 days, or sooner if displaced. It schedules the next expiry and checks the cutoff on each request. The server calculates the rank and sets the submission date.
+The public board keeps up to 50 scores across all control modes. Each name can have one Tilt score, one Drag score and one Mouse score. For each name and control mode, the board shows the highest unexpired score. If you save a lower score, the game confirms your save and shows your best score and rank. When the best expires, the next highest eligible score takes its place with its own original date. Capitalization and extra spaces do not change the name. Earlier runs win ties. Each score expires 30 days after submission. Saving again never extends this period. The server can discard runs that can no longer qualify. It schedules the next expiry and checks the cutoff on each request. The server calculates the rank and sets the submission date.
 
 ### Compare controls
 
@@ -155,7 +155,7 @@ Unit tests cover the first zombie and all nine opening gap lengths and every lat
 
 Desktop checks cover mouse capture, loss of capture, manual aiming, adjustable sensitivity, keyboard shortcuts, full screen and return from pause. Some headless browsers block pointer capture. Use a headed browser to check capture on those engines.
 
-Score tests cover signed sessions, replay at different frame rates, long games, altered totals, timing, retries, replacement by name and control mode, ranking, capacity, retention and the HTTP interface. Browser tests submit scores only to the local test server. Route tests check two complete circuits, the last encounter after the 30-second cutoff, pauses during a walk, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
+Score tests cover signed sessions, replay at different frame rates, long games, altered totals, timing, retries, promotion of unexpired scores by name and control mode, ranking, capacity, retention and the HTTP interface. Browser tests submit scores only to the local test server. Route tests check two complete circuits, the last encounter after the 30-second cutoff, pauses during a walk, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
 
 ## Commit privacy
 

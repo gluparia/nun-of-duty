@@ -53,13 +53,13 @@ async function loadBoard(entry, signal) {
     return response.json();
   }
   if (!entry) return request();
-  const { name, score, events } = entry;
+  const { name, score, events, mode } = entry;
   let token = entry.token;
   const size = batchSize * 3;
   for (let i = 0; i < events.length; i += size) {
     const block = btoa(String.fromCharCode(...events.slice(i, i + size)));
     if (i + size >= events.length)
-      return request({ token, events: block, name, score });
+      return request({ token, events: block, name, score, mode });
     const next = await request({ token, events: block, more: true });
     token = next.token;
   }
@@ -81,11 +81,17 @@ export function setupScores(menu, signal) {
     save = get("save-score"),
     toggle = get("show-scores");
   const list = get("score-list"),
-    status = get("board-status");
+    status = get("board-status"),
+    filters = get("score-filters");
+  filters.setAttribute("aria-label", ui.scoreFilter);
   let lastName = "",
     page = 0,
     entries = [],
     rank = 0,
+    modeRank = 0,
+    mode,
+    filter,
+    ready = false,
     score,
     session,
     events,
@@ -97,17 +103,34 @@ export function setupScores(menu, signal) {
     /* Memory only. */
   }
 
-  function render() {
-    const pages = Math.max(1, Math.ceil(entries.length / pageSize));
+  function render(reveal = false) {
+    const all = filter === "all";
+    const visible = all
+      ? entries
+      : entries.filter((row) => row.mode === filter);
+    const mine = entries[rank - 1];
+    const position = all ? rank : filter === mode ? modeRank : 0;
+    if (reveal && position) page = Math.floor((position - 1) / pageSize);
+    if (ready) status.textContent = visible.length ? "" : ui.empty;
+    if (mine)
+      note.textContent = all
+        ? ui.saved(rank, ui.all)
+        : ui.saved(modeRank, ui[mode]);
+    for (const button of filters.children)
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.mode === filter),
+      );
+    const pages = Math.max(1, Math.ceil(visible.length / pageSize));
     page = Math.max(0, Math.min(page, pages - 1));
     const start = page * pageSize;
     list.replaceChildren();
-    for (const [index, row] of entries
+    for (const [index, row] of visible
       .slice(start, start + pageSize)
       .entries()) {
       const place = start + index + 1;
       const li = document.createElement("li");
-      if (place === rank) li.className = "mine";
+      if (row === mine) li.className = "mine";
       const name = document.createElement("bdi");
       name.textContent = row.name;
       const points = document.createElement("b");
@@ -119,7 +142,13 @@ export function setupScores(menu, signal) {
       date.textContent = dateLabel.format(row.submittedAt);
       date.title = fullDate.format(row.submittedAt);
       date.setAttribute("aria-label", date.title);
-      li.append(position, name, date, points);
+      li.append(position, name);
+      if (all) {
+        const control = document.createElement("small");
+        control.textContent = ui[row.mode];
+        li.append(control);
+      }
+      li.append(date, points);
       list.append(li);
     }
     get("pages").textContent = page + 1 + " / " + pages;
@@ -137,11 +166,13 @@ export function setupScores(menu, signal) {
     const current = (request = new AbortController());
     const timeout = setTimeout(() => current.abort(), 9000);
     get("retry").hidden = true;
-    if (!entry && entries.length) {
+    if (!entry) {
+      ready = false;
       entries = [];
+      rank = modeRank = 0;
       render();
     }
-    status.textContent = entries.length ? "" : ui.loading;
+    if (!ready) status.textContent = ui.loading;
     if (entry) {
       field.disabled = save.disabled = true;
       note.textContent = ui.saving;
@@ -150,14 +181,14 @@ export function setupScores(menu, signal) {
       const data = await loadBoard(entry, current.signal);
       if (request !== current) return;
       entries = data.entries;
-      status.textContent = entries.length ? "" : ui.empty;
+      ready = true;
       rank = data.rank || 0;
+      modeRank = data.modeRank || 0;
       if (entry) {
-        note.textContent = rank ? ui.saved(rank) : ui.outside;
-        if (rank) page = Math.floor((rank - 1) / pageSize);
+        if (!rank) note.textContent = ui.outside;
         form.classList.add("done");
       }
-      render();
+      render(!!entry);
       // An open board must also drop expired entries, even if no one plays.
       if (data.refreshAfter !== null)
         timer = setTimeout(
@@ -175,10 +206,10 @@ export function setupScores(menu, signal) {
             ? ui.invalidName
             : ui.failed;
       }
-      if (!entries.length) {
+      if (!ready) {
         status.textContent = ui.unavailable;
         get("retry").hidden = false;
-      } else status.textContent = "";
+      }
     } finally {
       clearTimeout(timeout);
     }
@@ -189,13 +220,14 @@ export function setupScores(menu, signal) {
     menu.classList.toggle("with-scores", value);
     toggle.querySelector("span").textContent = value ? ui.back : ui.scores;
     if (value) {
-      entries = [];
-      page = rank = 0;
-      render();
+      filter = mode;
+      page = 0;
       update();
     } else cancel();
   }
-  function open(ended, game) {
+  function open(ended, game, control) {
+    // The saved control belongs to this run, independently of the viewed filter.
+    mode = control;
     score = game.s.score;
     toggle.hidden = ended;
     form.hidden = !ended;
@@ -215,6 +247,13 @@ export function setupScores(menu, signal) {
   }
   const on = (el, event, fn) => el.addEventListener(event, fn, { signal });
   on(toggle, "click", () => show(panel.hidden));
+  for (const button of filters.children)
+    on(button, "click", () => {
+      if (filter === button.dataset.mode) return;
+      filter = button.dataset.mode;
+      page = 0;
+      render();
+    });
   on(get("previous"), "click", () => {
     page--;
     render();
@@ -242,7 +281,7 @@ export function setupScores(menu, signal) {
     } catch {
       /* Memory only. */
     }
-    update({ name, score, token: session.token, events });
+    update({ name, score, mode, token: session.token, events });
   });
   signal.addEventListener("abort", cancel, { once: true });
   return { open, back, close: cancel };

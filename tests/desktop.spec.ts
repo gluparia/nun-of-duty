@@ -89,6 +89,16 @@ test("PC aiming, shortcuts, pause, mouse release and drag fallback", async ({
     path: info.outputPath("desktop-pause.png"),
     scale: "css",
   });
+  await page.locator("#show-scores").click();
+  const selected = page.locator('#score-filters [aria-pressed="true"]');
+  await expect(selected).toHaveText(captured ? "Mouse" : "Drag");
+  if (!process.env.TEST_URL && captured)
+    await expect(page.locator("#score-list bdi")).toHaveText(["Iris"]);
+  await page.locator('[data-mode="all"]').click();
+  await expect(selected).toHaveText("All");
+  await page.locator("#show-scores").click();
+  await page.locator("#show-scores").click();
+  await expect(selected).toHaveText(captured ? "Mouse" : "Drag");
   await page.locator("#resume").click();
   await expect(menu).toBeHidden();
   if (captured) {

@@ -20,9 +20,20 @@ export function localScores(server) {
       leaderboard(sql, Date.now(), {
         name,
         score: 8800 - i * 680,
+        mode: "drag",
         run: crypto.randomUUID(),
       }),
     );
+    for (const [name, score, mode] of [
+      ["Vera", 9500, "tilt"],
+      ["Iris", 9050, "mouse"],
+    ])
+      leaderboard(sql, Date.now(), {
+        name,
+        score,
+        mode,
+        run: crypto.randomUUID(),
+      });
   }
   const cleanup = setInterval(() => prune(sql, Date.now()), 60000);
   cleanup.unref();

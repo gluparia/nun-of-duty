@@ -144,6 +144,10 @@ export function setupMouse(
     start,
     resume,
     sensitivity,
+    get mode() {
+      // Opening the menu releases the pointer without changing the input choice.
+      return useLock ? "mouse" : "drag";
+    },
     locked: lock.locked,
     release: lock.release,
   };

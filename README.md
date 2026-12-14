@@ -36,6 +36,16 @@ After a game, enter a public name of up to 18 characters and tap **Save**. You c
 
 The public board keeps up to 50 names, ranked by score. A new submission replaces the previous score for that name, even if the new score is lower. Capitalization and extra spaces do not change the name. Two players who use the same name share one entry. Earlier runs win ties. The server deletes each entry after 30 days, or sooner if displaced. It schedules the next expiry and checks the cutoff on each request. The server calculates the rank and sets the submission date.
 
+### Compare controls
+
+Open **High scores** from pause or finish a game. The board opens on your current control mode. Select **All** to see the mode beside each entry. Select **Tilt**, **Drag** or **Mouse** to compare players in that mode. Page numbers and positions apply to the selected list.
+
+- **Tilt** applies after the game receives a valid motion reading. Scores from before this update also count as Tilt.
+- **Drag** covers touch and mouse dragging, including fallback when tilt access or pointer capture fails.
+- **Mouse** applies to free mouse aiming. Releasing the pointer to use a menu keeps that choice.
+
+The filters share one top 50 and the same name replacement rule. The game records the control mode separately from the filter. Changing the filter before saving cannot change the recorded mode. The server returns the overall and mode ranks. The browser filters the ordered list without extra requests.
+
 ### Score verification
 
 The score service issues a signed game ID, start time and random seed at the start of each game. If the service is unavailable, you can play without saving a score. Start a new game after reconnecting.
@@ -44,7 +54,7 @@ The browser records shots, reloads and changes in the game state in memory. It s
 
 Each request carries up to 512 events. For longer games, the service signs the intermediate state and returns it to the browser. Only the final request needs leaderboard storage. A retry cannot extend a score’s lifetime or restore a replaced entry. The server keeps a used game ID until its ticket expires, 30 days after issue. It does not store the event log.
 
-The board has no player accounts. Verification checks that the reported hits are possible under the game rules. It cannot verify physical mouse or touch input, reproduce aiming against the rendered scene or establish ownership of a name.
+The board has no player accounts. Verification checks that the reported hits are possible under the game rules. The server checks that the submitted mode is valid and prevents a retry from changing it. It cannot verify physical input, reproduce aiming against the rendered scene or establish ownership of a name.
 
 ## Scoring
 
@@ -82,7 +92,7 @@ Click **Resume** to capture the pointer again. Some browsers release the mouse w
 - The controls guide opens once per page load in landscape. Choose **Enable tilt** to aim by moving your phone. Allow access to the accelerometer if the browser asks. The game requests permission directly from that button.
 - Choose **Drag only** to play without motion access. This can make aiming harder. If you deny permission, you can still drag. Reload the page to choose again.
 - Hold the phone comfortably as you grant access. Turn left or right like a camera and tip up or down. The scene moves under the centered crosshair and stays in place when you stop. Pause and resume to use a new hand position for the current view.
-- Drag on the touchscreen to aim. Tap anywhere on the playfield to fire at the centered crosshair. Releasing a drag won't fire.
+- Drag on the touchscreen to aim. Tap anywhere on the playfield to fire at the centered crosshair. Releasing a drag won't fire. The playfield cancels native touch gestures so rapid taps can fire individually without requesting page zoom. The menu, score filters and name field keep their normal touch behavior.
 - Tap the cylinder beside the ammo counter or press R to reload early. The six indicators fill in sequence, and a final click signals that the 0.95-second reload is complete. Tap pause or press Escape to pause.
 
 The browser tab, Home Screen, rotation prompt, score badge and pause menu use the same gold Charmer emblem. In Safari, tap **Share** (under **•••** on some layouts), then **Add to Home Screen**. Turn on **Open as Web App** if available and tap **Add**. Open the game from the new icon to play without Safari’s toolbars. If iOS keeps a previous icon, remove the old shortcut and add it again.

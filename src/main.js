@@ -200,7 +200,7 @@ function pause() {
   $("result").textContent = ui.score + "  " + s.score;
   $("resume").hidden = !s.hearts;
   $("restart").textContent = s.hearts ? ui.restart : ui.again;
-  scores.open(s.hearts === 0, game);
+  scores.open(s.hearts === 0, game, mouse?.mode ?? (tilt ? "tilt" : "drag"));
   if (!portrait()) menu.showModal();
 }
 function resume() {
@@ -239,6 +239,23 @@ $("restart").onclick = async () => {
 listen(document, "visibilitychange", () => {
   if (document.hidden && s.running) pause();
 });
+// Pointer Events handle both firing and dragging. Cancel the browser's
+// parallel gesture handling on the playfield only, including WebKit zoom.
+function preventPlayfieldGesture(event) {
+  if (event.cancelable) event.preventDefault();
+}
+for (const type of [
+  "touchstart",
+  "touchmove",
+  "touchend",
+  "gesturestart",
+  "dblclick",
+])
+  canvas.addEventListener(type, preventPlayfieldGesture, {
+    passive: false,
+    signal: controls.signal,
+  });
+
 // A small amount of finger motion is normal during a tap. Once a drag
 // starts, lifting the pointer must never fire, even back at the origin.
 listen(canvas, "pointerdown", (e) => {

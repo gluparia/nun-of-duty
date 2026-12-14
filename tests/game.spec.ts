@@ -241,6 +241,22 @@ test.describe("Italian interface", () => {
     await expect(page.locator("#ammo .empty")).toHaveCount(0);
     await page.getByRole("button", { name: "Pausa" }).click();
     await expect(page.locator("#menu h1")).toHaveText("In pausa");
+    await page.locator("#show-scores").click();
+    await expect(page.locator("#score-filters button")).toHaveText([
+      "Tutti",
+      "Inclina",
+      "Trascina",
+      "Mouse",
+    ]);
+    await expect(
+      page.locator('#score-filters [aria-pressed="true"]'),
+    ).toHaveText("Trascina");
+    if (!process.env.TEST_URL)
+      await expect(page.locator("#score-list li")).toHaveCount(5);
+    await page.screenshot({
+      path: info.outputPath("italian-board.png"),
+      scale: "css",
+    });
     await page.getByRole("button", { name: "Riprendi" }).click();
     await expect(page.locator("#menu")).toBeHidden();
   });
@@ -366,6 +382,60 @@ test("motion starts only after the player selects Enable tilt", async ({
   await expect(page.locator("#bonus")).toBeEmpty();
   await page.clock.fastForward(90);
   await expect(page.locator("#health")).toBeHidden();
+  if (info.project.use.hasTouch) {
+    const geometry = () =>
+      playfield.evaluate((canvas) => {
+        const view = window.visualViewport!;
+        const { x, y, width, height } = canvas.getBoundingClientRect();
+        return [
+          view.scale,
+          view.offsetLeft,
+          view.offsetTop,
+          view.width,
+          view.height,
+          scrollX,
+          scrollY,
+          x,
+          y,
+          width,
+          height,
+        ];
+      });
+    const before = await geometry();
+    // Actual taps, without a debounce or clock advances between shots.
+    for (let i = 0; i < 4; i++)
+      await page.touchscreen.tap(position.x, position.y);
+    await expect(page.locator("#ammo .empty")).toHaveCount(6);
+    await page.clock.fastForward(350);
+    expect(await geometry()).toEqual(before);
+    expect(
+      await playfield.evaluate((canvas) =>
+        [
+          "touchstart",
+          "touchmove",
+          "touchend",
+          "gesturestart",
+          "dblclick",
+        ].every(
+          (type) =>
+            !canvas.dispatchEvent(
+              new Event(type, { cancelable: true, bubbles: true }),
+            ),
+        ),
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath("rapid-taps.png"),
+      scale: "css",
+    });
+  }
+  await page.locator("#pause").click();
+  await page.locator("#show-scores").click();
+  await expect(page.locator('#score-filters [aria-pressed="true"]')).toHaveText(
+    "Tilt",
+  );
+  if (!process.env.TEST_URL)
+    await expect(page.locator("#score-list bdi")).toHaveText(["Vera"]);
 });
 
 test("a headshot stops a charge and three contacts end a run", async ({
@@ -486,6 +556,26 @@ test("a headshot stops a charge and three contacts end a run", async ({
       path: info.outputPath("ranking.png"),
       scale: "css",
     });
+    const selected = page.locator('#score-filters [aria-pressed="true"]');
+    await expect(selected).toHaveText("Drag");
+    await page.locator('[data-mode="tilt"]').click();
+    await expect(page.locator("#score-list bdi")).toHaveText(["Vera"]);
+    await expect(page.locator("#next")).toBeDisabled();
+    await page.locator('[data-mode="mouse"]').click();
+    await expect(page.locator("#score-list bdi")).toHaveText(["Iris"]);
+    await page.locator('[data-mode="all"]').click();
+    await expect(page.locator("#score-list bdi").first()).toHaveText("Vera");
+    await expect(page.locator("#score-list small")).toHaveText([
+      "Tilt",
+      "Mouse",
+      "Drag",
+      "Drag",
+      "Drag",
+    ]);
+    await page.screenshot({
+      path: info.outputPath("all-modes.png"),
+      scale: "css",
+    });
     await field.fill("Città D’Aosta");
     await page.locator("#save-score").click();
     await expect(page.locator("#entry-note")).toContainText("Score saved");
@@ -496,6 +586,16 @@ test("a headshot stops a charge and three contacts end a run", async ({
       String(points),
     );
     await expect(page.locator("#save-score")).toBeHidden();
+    await expect(page.locator("#entry-note")).toContainText("All #9");
+    await expect(page.locator("#score-list .mine small")).toHaveText("Drag");
+    await page.locator('[data-mode="mouse"]').click();
+    await expect(page.locator("#score-list .mine")).toHaveCount(0);
+    await expect(page.locator("#pages")).toHaveText("1 / 1");
+    await page.locator('[data-mode="drag"]').click();
+    await expect(page.locator("#entry-note")).toContainText("Drag #7");
+    await expect(page.locator("#pages")).toHaveText("1 / 2");
+    await page.locator("#next").click();
+    await expect(page.locator("#score-list .mine span")).toHaveText("7");
     await page.locator("#previous").click();
     await expect(page.locator("#score-list .mine")).toHaveCount(0);
     await page.locator("#next").click();

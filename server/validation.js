@@ -32,7 +32,7 @@ export function sessions(
   async function start() {
     const value = seed();
     const token = await sign({
-      v: 1,
+      v: 2,
       run: crypto.randomUUID(),
       started: clock(),
       seed: value,
@@ -66,7 +66,7 @@ export function sessions(
       return null;
     const state = JSON.parse(atob(parts[0]));
     const age = clock() - state.started;
-    if (state.v !== 1 || age < 0 || age > maxAge) return null;
+    if (![1, 2].includes(state.v) || age < 0 || age > maxAge) return null;
     const sim = simulation(state.seed, state.game);
     sim.s.running = true;
     const bytes = atob(events);
@@ -87,6 +87,7 @@ export function sessions(
     }
     if (sim.s.hearts !== 0) return null;
     return {
+      legacy: state.v === 1,
       run: state.run,
       score: sim.s.score,
       validUntil: state.started + maxAge,

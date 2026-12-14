@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import {
   schema,
+  migrateScores,
   leaderboard,
   prune,
   submission,
@@ -20,6 +21,7 @@ function fixture(t) {
 }
 const entry = (score, name = "Ada") => ({
   run: crypto.randomUUID(),
+  mode: "drag",
   name,
   score,
 });
@@ -39,6 +41,7 @@ test("the top 50 distinct names survive and earlier runs win ties", (t) => {
     "name",
     "score",
     "submittedAt",
+    "mode",
   ]);
 });
 
@@ -51,8 +54,8 @@ test("a new run replaces the same name, resets expiry and changes rank even for 
   assert.equal(board.rank, 2);
   assert.equal(next, 2 + lifetime);
   assert.deepEqual(board.entries, [
-    { name: "Luca", score: 500, submittedAt: 2 },
-    { name: "SOFÌA B", score: 40, submittedAt: 3 },
+    { name: "Luca", score: 500, submittedAt: 2, mode: "drag" },
+    { name: "SOFÌA B", score: 40, submittedAt: 3, mode: "drag" },
   ]);
   assert.equal(sql("SELECT count(*) AS n FROM scores")[0].n, 2);
   const better = leaderboard(sql, 4, entry(950, "Sofìa B"));
@@ -179,6 +182,7 @@ test("two clients share scores and the server rejects invalid payloads and origi
     return {
       name,
       score: game.s.score,
+      mode: shoot ? "mouse" : "tilt",
       token: session.token,
       events: btoa(String.fromCharCode(...game.events)),
     };
@@ -198,21 +202,25 @@ test("two clients share scores and the server rejects invalid payloads and origi
     422,
   );
   assert.deepEqual((await (await request("GET")).json()).entries, []);
+  for (const mode of [undefined, null, "all", "keyboard", 1, ["mouse"]]) {
+    assert.equal((await post({ ...first, mode })).status, 400);
+  }
   assert.equal((await (await post(first)).json()).rank, 1);
+  assert.equal((await post({ ...first, mode: "drag" })).status, 409);
   now += 100;
   assert.equal((await post(first)).status, 200);
   assert.equal((await post({ ...first, name: "Eve" })).status, 409);
   const other = await request("GET");
   assert.equal(other.headers.get("cache-control"), "no-store");
   assert.deepEqual((await other.json()).entries, [
-    { name: "Ada", score: 160, submittedAt: 501000 },
+    { name: "Ada", score: 160, submittedAt: 501000, mode: "mouse" },
   ]);
   const second = await play(" ada ", false);
   now += 500000;
   assert.equal((await (await post(second)).json()).rank, 1);
   assert.equal((await post(first)).status, 409);
   assert.deepEqual((await (await request("GET")).json()).entries, [
-    { name: "ada", score: 0, submittedAt: now },
+    { name: "ada", score: 0, submittedAt: now, mode: "tilt" },
   ]);
   assert.equal(prune(sql, now), 1000 + lifetime);
   assert.equal(prune(sql, 1000 + lifetime), 501100 + lifetime);
@@ -220,4 +228,59 @@ test("two clients share scores and the server rejects invalid payloads and origi
   assert.equal((await post(second)).status, 422);
   assert.equal(prune(sql, now), null);
   assert.equal(sql("SELECT count(*) AS n FROM redeemed")[0].n, 0);
+});
+
+test("existing scores gain Tilt once, preserving IDs, dates and subsequent controls", (t) => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec(
+    "CREATE TABLE scores(id INTEGER PRIMARY KEY,run TEXT NOT NULL UNIQUE,name TEXT NOT NULL,score INTEGER NOT NULL,expires INTEGER NOT NULL)",
+  );
+  const sql = (query, ...params) => db.prepare(query).all(...params);
+  for (const [i, name] of ["Ada", "Mia"].entries())
+    sql(
+      "INSERT INTO scores(run,name,score,expires) VALUES(?,?,?,?)",
+      crypto.randomUUID(),
+      name,
+      200,
+      lifetime + i,
+    );
+  const before = sql("SELECT * FROM scores ORDER BY id");
+  db.exec(schema);
+  migrateScores(sql);
+  assert.deepEqual(
+    sql("SELECT * FROM scores ORDER BY id").map((x) => ({ ...x })),
+    before.map((x) => ({ ...x, mode: "tilt" })),
+  );
+  leaderboard(sql, 5, entry(150, "Lea"));
+  migrateScores(sql);
+  const { board } = leaderboard(sql, 6);
+  assert.deepEqual(
+    board.entries.map((e) => [e.name, e.mode, e.submittedAt]),
+    [
+      ["Ada", "tilt", 0],
+      ["Mia", "tilt", 1],
+      ["Lea", "drag", 5],
+    ],
+  );
+  assert.throws(() => sql("UPDATE scores SET mode='all'"));
+});
+test("mode ranks keep the global tie order and names are unique across controls", (t) => {
+  const sql = fixture(t);
+  leaderboard(sql, 1, { ...entry(450, "Ada"), mode: "tilt" });
+  leaderboard(sql, 2, entry(350, "Bea"));
+  leaderboard(sql, 3, { ...entry(350, "Cia"), mode: "mouse" });
+  const last = leaderboard(sql, 4, entry(350, "Dia")).board;
+  assert.equal(last.rank, 4);
+  assert.equal(last.modeRank, 2);
+  const next = leaderboard(sql, 5, {
+    ...entry(300, "BEA"),
+    mode: "tilt",
+  }).board;
+  assert.equal(next.rank, 4);
+  assert.equal(next.modeRank, 2);
+  assert.deepEqual(
+    next.entries.filter((e) => e.mode === "drag").map((e) => e.name),
+    ["Dia"],
+  );
 });

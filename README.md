@@ -34,7 +34,7 @@ Zombies start at 2–10 hit points. Each of the first eight walks adds one hit p
 
 ## Golden Nun
 
-On the first return to the cemetery, the Golden Nun becomes available. Each appearance from then on has a 5% chance of being golden. If a zombie was due, it waits for the next non-gold appearance. The Golden Nun moves from side to side. She retreats without taking a heart. Her health uses the zombie range for the current stage. She stays in view longer to allow for the extra hits and reloads.
+On the first return to the cemetery, the Golden Nun becomes available. Each appearance from then on has a 5% chance of being golden. If a zombie was due, it waits for the next non-gold appearance. The Golden Nun moves from side to side. She retreats without taking a heart. Her health uses the zombie range for the current stage. After she leaves cover, you have one second per starting hit point plus 0.95 seconds for each reload needed from a full magazine. For example, she stays out for 7.95 seconds with 7 hit points and 19.90 seconds with 18. Damage does not shorten this time. She then retreats.
 
 A body hit makes a metallic sound and uses ammunition. It causes no damage and does not count as a miss. Each headshot removes exactly one hit point. The last one earns four times the rounded time-based score, with no additional headshot multiplier. She disappears in a flash of gold without blood or a fallen body.
 

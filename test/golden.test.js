@@ -11,8 +11,8 @@ import {
 } from "../src/round.js";
 import { simulation, miss, body, head } from "../src/replay.js";
 
-function arrive(stage = 5, roll = 0, life = 0, enabled = true) {
-  const s = round(() => 0.5, enabled);
+function arrive(stage = 5, roll = 0, life = 0, version) {
+  const s = round(() => 0.5, version);
   Object.assign(s, {
     stage: stage - 1,
     running: true,
@@ -35,7 +35,7 @@ test("the first circuit excludes gold, then every location has a flat 5% chance"
     assert.equal(count, 50);
     assert.equal(arrive(stage, 0.049999).nun.golden, true);
     assert.equal(arrive(stage, 0.05).nun.golden, false);
-    assert.equal(arrive(stage, 0, 0, false).nun.golden, false);
+    assert.equal(arrive(stage, 0, 0, 2).nun.golden, false);
   }
 });
 
@@ -50,7 +50,7 @@ test("gold uses the zombie health roll and defers a due zombie", () => {
       assert.equal(z.nun.zombie, true);
       assert.equal(s.nun.remaining, 2 + i + Math.min(8, stage));
       assert.equal(s.nun.maxHits, z.nun.maxHits);
-      step(s, 14, () => 0.5);
+      step(s, 23, () => 0.5);
       assert.equal(s.nun.zombie, true);
       assert.equal(s.hearts, 3);
     }
@@ -79,7 +79,9 @@ test("gold sidesteps, pauses and retreats safely after the spawn window closes",
   step(s, 0.3);
   assert.equal(s.travel, null);
   assert.ok(pose(s).visible);
-  step(s, 1.6);
+  step(s, 3.42);
+  assert.equal(s.travel, null);
+  step(s, 0.01);
   assert.equal(s.travel.destination, 1);
   assert.equal(s.hearts, 3);
   assert.equal(s.score, 0);
@@ -108,4 +110,51 @@ test("a blocked contact uses ammo, each headshot removes one, the kill pays 4× 
   assert.equal(s.travel.destination, 1);
   assert.equal(hit(s, true), 0);
   assert.equal(s.hearts, 3);
+});
+
+test("gold gets a full second per initial hit point plus necessary reloads before retreat", () => {
+  for (let hp = 7; hp <= 18; hp++) {
+    const stage = hp <= 15 ? 5 : 8;
+    const s = arrive(stage, 0, (hp - stage - 1.5) / 9);
+    assert.equal(s.nun.maxHits, hp);
+    step(s, s.nun.entry);
+    const seconds = hp + (hp <= 12 ? 0.95 : 1.9);
+    hit(s, true);
+    step(s, seconds - 0.01);
+    assert.equal(s.nun.remaining, hp - 1);
+    assert.ok(pose(s).visible);
+    assert.equal(pose(s).stride, 0);
+    step(s, 0.1);
+    assert.ok(pose(s).stride > 0);
+    step(s, 0.7);
+    assert.equal(pose(s).visible, false);
+    assert.equal(s.hearts, 3);
+  }
+});
+
+test("18 one-second headshots and two reloads fit with the scene closed", () => {
+  const s = arrive(8, 0, 0.999);
+  const game = simulation(1, s);
+  s.sceneElapsed = 29;
+  game.advance(850);
+  for (let i = 0; i < 18; i++) {
+    if (s.reload) game.advance(950);
+    game.advance(i === 0 ? 990 : 1000);
+    assert.equal(s.travel, null);
+    assert.equal(pose(s).stride, 0);
+    assert.ok(game.action(head));
+  }
+  assert.equal(s.travel.destination, 4);
+  assert.equal(s.score, 4 * killPoints(s.age, false));
+});
+
+test("signed version 3 continuations keep the shorter Golden Nun deadline", () => {
+  const s = arrive(5, 0, 0, 3);
+  delete s.version;
+  const old = simulation(1, s, 3);
+  s.sceneElapsed = 29;
+  old.advance(7539);
+  assert.equal(s.travel, null);
+  old.advance(1);
+  assert.equal(s.travel.destination, 1);
 });

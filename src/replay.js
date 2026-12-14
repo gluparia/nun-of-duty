@@ -1,6 +1,13 @@
 // Shared by the game and the score service. Only simulation rolls use this
 // stream. Drawing, audio and particles cannot change the next appearance.
-import { round, step, canHit, hit, reloadSeconds } from "./round.js";
+import {
+  round,
+  step,
+  canHit,
+  hit,
+  reloadSeconds,
+  rulesVersion,
+} from "./round.js";
 
 export const boundary = 0,
   miss = 1,
@@ -10,14 +17,20 @@ export const boundary = 0,
 export const batchSize = 512;
 const jamChance = 0.2;
 
-export function simulation(seed, state, currentRules = true) {
+export function simulation(
+  seed,
+  state,
+  version = state?.version ?? rulesVersion,
+) {
   function random() {
     seed ^= seed << 13;
     seed ^= seed >>> 17;
     seed ^= seed << 5;
     return (seed >>> 0) / 4294967296;
   }
-  const s = state ?? round(random, currentRules);
+  const s = state ?? round(random, version);
+  // Older continuation states lack a version. Use the signed ticket.
+  if (state) s.version = version;
   function advance(ms) {
     const { nun, hearts, travel } = s;
     step(s, ms / 1000, random);
@@ -38,7 +51,7 @@ export function simulation(seed, state, currentRules = true) {
     }
     if (!--s.ammo) s.reload = reloadSeconds;
     // Each miss after the first gets a new roll until the next reload.
-    if (type === miss && currentRules) {
+    if (type === miss && version >= 3) {
       s.misses++;
       if (s.misses > 1 && random() < jamChance) s.reload = 2 * reloadSeconds;
     }

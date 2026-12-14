@@ -1,3 +1,4 @@
+import { rulesVersion } from "../src/round.js";
 import { simulation, batchSize, boundary } from "../src/replay.js";
 
 // A signed continuation carries a verified simulation state for long games.
@@ -32,7 +33,7 @@ export function sessions(
   async function start() {
     const value = seed();
     const token = await sign({
-      v: 3,
+      v: rulesVersion,
       run: crypto.randomUUID(),
       started: clock(),
       seed: value,
@@ -66,9 +67,15 @@ export function sessions(
       return null;
     const state = JSON.parse(atob(parts[0]));
     const age = clock() - state.started;
-    if (![1, 2, 3].includes(state.v) || age < 0 || age > maxAge) return null;
-    // Sessions issued before version 3 have neither jams nor Golden Nuns.
-    const sim = simulation(state.seed, state.game, state.v >= 3);
+    if (
+      !Number.isInteger(state.v) ||
+      state.v < 1 ||
+      state.v > rulesVersion ||
+      age < 0 ||
+      age > maxAge
+    )
+      return null;
+    const sim = simulation(state.seed, state.game, state.v);
     sim.s.running = true;
     const bytes = atob(events);
     for (let i = 0; i < bytes.length; i += 3) {

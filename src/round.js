@@ -7,6 +7,7 @@ export const route = [
   { id: "garden", title: "Garden", time: "Afternoon" },
   { id: "town", title: "Town", time: "Dusk" },
 ];
+export const rulesVersion = 4;
 export const sceneSeconds = 30;
 export const travelSeconds = 4.4;
 export const reloadSeconds = 0.95;
@@ -21,12 +22,16 @@ const spots = [
   [6.54, 2.54, -8.42],
   [-6.6, -2.31, -8.28],
 ];
-// A Golden Nun still retreats. Allow time for single-point headshots and
-// the reloads they require, including at the 18-point health cap.
-function exposure(nun) {
+const retreatSeconds = 0.78;
+function exposure({ nun, version }) {
   if (!nun.golden) return 4;
   const extra = nun.maxHits - 1;
-  return 4 + 0.29 * extra + Math.floor(extra / 6) * reloadSeconds;
+  const reloading = Math.floor(extra / 6) * reloadSeconds;
+  // Preserve the old deadline when replaying an already signed game.
+  if (version === 3) return 4 + 0.29 * extra + reloading;
+  // One full second per starting hit point before she begins to retreat.
+  // Losing health must never move the deadline closer.
+  return nun.maxHits + reloading + retreatSeconds;
 }
 const reach = 0.87;
 const epsilon = 1e-9;
@@ -118,9 +123,9 @@ export function hit(s, headshot = false, random = Math.random) {
   return points;
 }
 
-export function round(random = Math.random, allowGold = true) {
+export function round(random = Math.random, version = rulesVersion) {
   return {
-    allowGold,
+    version,
     hearts: 3,
     score: 0,
     stage: 0,
@@ -146,7 +151,7 @@ export function round(random = Math.random, allowGold = true) {
 function next(s, random) {
   s.spot =
     (s.spot + 1 + Math.floor(random() * (spots.length - 1))) % spots.length;
-  s.nun = appearance(random, s.nun, s.stage, s.allowGold);
+  s.nun = appearance(random, s.nun, s.stage, s.version >= 3);
   s.flinch = s.age = s.fall = s.recovery = 0;
   s.fatalHeadshot = false;
 }
@@ -159,7 +164,7 @@ function startWalk(s) {
 // is gone once she retreats, before the gap that precedes the next spawn.
 function timeToExit(s) {
   if (s.fall || s.recovery) return 0;
-  return s.nun.entry + (s.nun.zombie ? s.nun.charge : exposure(s.nun)) - s.age;
+  return s.nun.entry + (s.nun.zombie ? s.nun.charge : exposure(s)) - s.age;
 }
 
 export function step(s, dt, random = Math.random) {
@@ -222,7 +227,7 @@ function advanceNun(s, dt, random, leaving) {
       s.recovery = 0.85;
       if (!s.hearts) s.running = false;
     }
-  } else if (!leaving && exposed + epsilon >= exposure(s.nun) + 0.88) {
+  } else if (!leaving && exposed + epsilon >= exposure(s) + 0.88) {
     next(s, random);
   }
 }
@@ -241,7 +246,7 @@ export function pose(s) {
     Math.min(
       1,
       entry ? s.age / entry : 1,
-      zombie ? 1 : (exposure(s.nun) - exposed) / 0.78,
+      zombie ? 1 : (exposure(s) - exposed) / retreatSeconds,
     ),
   );
   // Rise behind the cover before moving sideways.
@@ -263,7 +268,7 @@ export function pose(s) {
   const sway = golden
     ? 0.46 *
       smooth(exposed / 0.6) *
-      smooth((exposure(s.nun) - exposed - 0.78) / 0.6)
+      smooth((exposure(s) - exposed - retreatSeconds) / 0.6)
     : s.nun.weave * blend;
   const swing = -Math.sign(lane) * sway;
   const run = Math.min(1, progress * 10);

@@ -208,6 +208,11 @@ test("the server reproduces gold contacts and fourfold points, and rejects a cha
       assert.equal(s.misses, 0);
       continue;
     }
+    // Finish late enough to require the longer version 4 deadline.
+    if (s.nun.golden && s.nun.remaining === 1) {
+      const until = s.nun.entry + s.nun.maxHits - 0.1;
+      game.tick(until - s.age);
+    }
     const score = s.score;
     assert.ok(game.act(head));
     if (s.nun.golden && s.fall) {

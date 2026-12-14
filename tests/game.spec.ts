@@ -226,15 +226,27 @@ test.describe("Italian interface", () => {
   });
 });
 
+// Use a predictable first target for hosted aiming checks only. These
+// two checks never send a score to a hosted leaderboard.
+async function useOpeningBaker(page: Page) {
+  if (!process.env.TEST_URL) return;
+  await page.route("**/api/scores/session", async (route) => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), seed: 117718 },
+    });
+  });
+}
+
 test("motion starts only after the player selects Enable tilt", async ({
   page,
 }, info) => {
+  await useOpeningBaker(page);
   await freezeClock(page);
   await page.setViewportSize(landscape(page));
   await page.addInitScript(() => {
-    // Use the low end of each independent roll to get a two-hit zombie.
-    const roll = Math.random;
-    Math.random = () => roll() * 0.04;
     let calls = 0;
     let inGesture = false;
     window.addEventListener(
@@ -336,24 +348,9 @@ test("a headshot stops a charge and three contacts end a run", async ({
 }, info) => {
   await freezeClock(page);
   test.setTimeout(240000);
-  // Never submit synthetic scores to a hosted game.
-  if (!process.env.TEST_URL) {
-    for (let i = 0; i < 6; i++) {
-      const response = await page.request.post("/api/scores", {
-        data: {
-          name: ["Flora", "Luca", "Elena", "Mario", "Paolo", "Ada"][i],
-          score: 8800 - i * 680,
-          run: crypto.randomUUID(),
-        },
-      });
-      expect(response.ok()).toBe(true);
-    }
-  }
+  // The local preview seeds its own temporary leaderboard.
+  await useOpeningBaker(page);
   await page.setViewportSize(landscape(page));
-  await page.addInitScript(() => {
-    const random = Math.random;
-    Math.random = () => random() * 0.04;
-  });
   await page.goto("./");
   test.skip(
     await page.getByText(/WebGL 2 is unavailable/).isVisible(),

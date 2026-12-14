@@ -1,3 +1,5 @@
+import { sessions } from "../server/validation.js";
+import { record, head } from "../src/replay.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
@@ -131,18 +133,27 @@ test("public score validation rejects malformed entries and leaves accented name
 test("two clients share scores and the server rejects invalid payloads and origins", async (t) => {
   const sql = fixture(t);
   const origin = "https://example.com";
-  const request = (method, body, site = origin) =>
+  let now = 1000;
+  const verifier = sessions(crypto.randomUUID(), {
+    clock: () => now,
+    seed: () => 117718,
+  });
+  const request = (method, body, site = origin, path = "") =>
     scoresRequest(
-      new Request(origin + "/api/scores", {
+      new Request(origin + "/api/scores" + path, {
         method,
         headers: { "content-type": "application/json", Origin: site },
         body,
       }),
-      (e) => leaderboard(sql, 1000, e).board,
+      (e) => {
+        const result = leaderboard(sql, now, e);
+        return result.board ?? result;
+      },
       [origin],
+      verifier,
     );
   assert.equal((await request("POST", "{}")).status, 400);
-  assert.equal((await request("POST", "z".repeat(1025))).status, 413);
+  assert.equal((await request("POST", "z".repeat(4609))).status, 413);
   assert.equal(
     (await request("POST", "{}", "https://invalid.example")).status,
     403,
@@ -150,18 +161,63 @@ test("two clients share scores and the server rejects invalid payloads and origi
   assert.equal((await request("DELETE")).status, 405);
   const preflight = await request("OPTIONS");
   assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
-  const payload = JSON.stringify(entry(90));
-  const response = await request("POST", payload);
-  assert.equal((await response.json()).rank, 1);
-  await request("POST", payload);
+  assert.equal((await request("POST", JSON.stringify(entry(90)))).status, 422);
+  assert.equal(
+    (await request("POST", JSON.stringify(entry(90, "***")))).status,
+    400,
+  );
+  assert.equal((await request("GET", undefined, "", "/session")).status, 403);
+  async function play(name, shoot) {
+    const session = await (
+      await request("GET", undefined, origin, "/session")
+    ).json();
+    const game = record(session);
+    game.s.running = true;
+    game.tick(0.5);
+    if (shoot) assert.ok(game.act(head));
+    for (let i = 0; game.s.hearts && i < 5000; i++) game.tick(0.1);
+    return {
+      name,
+      score: game.s.score,
+      token: session.token,
+      events: btoa(String.fromCharCode(...game.events)),
+    };
+  }
+  const post = (data) => request("POST", JSON.stringify(data));
+  const first = await play("Ada", true);
+  assert.equal(first.score, 160);
+  assert.equal((await post(first)).status, 422); // faster than server time
+  now += 500000;
+  assert.equal((await post({ ...first, score: 999999 })).status, 422);
+  assert.equal(
+    (await post({ ...first, token: "a" + first.token })).status,
+    422,
+  );
+  assert.equal(
+    (await post({ ...first, events: first.events.slice(0, -4) })).status,
+    422,
+  );
+  assert.deepEqual((await (await request("GET")).json()).entries, []);
+  assert.equal((await (await post(first)).json()).rank, 1);
+  now += 100;
+  assert.equal((await post(first)).status, 200);
+  assert.equal((await post({ ...first, name: "Eve" })).status, 409);
   const other = await request("GET");
   assert.equal(other.headers.get("cache-control"), "no-store");
   assert.deepEqual((await other.json()).entries, [
-    { name: "Ada", score: 90, submittedAt: 1000 },
+    { name: "Ada", score: 160, submittedAt: 501000 },
   ]);
-  const later = await request("POST", JSON.stringify(entry(34, " ada ")));
-  assert.equal((await later.json()).rank, 1);
+  const second = await play(" ada ", false);
+  now += 500000;
+  assert.equal((await (await post(second)).json()).rank, 1);
+  assert.equal((await post(first)).status, 409);
   assert.deepEqual((await (await request("GET")).json()).entries, [
-    { name: "ada", score: 34, submittedAt: 1000 },
+    { name: "ada", score: 0, submittedAt: now },
   ]);
+  assert.equal(prune(sql, now), 1000 + lifetime);
+  assert.equal(prune(sql, 1000 + lifetime), 501100 + lifetime);
+  now += lifetime;
+  assert.equal((await post(second)).status, 422);
+  assert.equal(prune(sql, now), null);
+  assert.equal(sql("SELECT count(*) AS n FROM redeemed")[0].n, 0);
 });

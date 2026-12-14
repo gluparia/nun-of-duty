@@ -20,6 +20,8 @@ Use a separate persistent service for a shared leaderboard. The local developmen
 
 The portable [service module](server/scores.js) handles GET, POST and OPTIONS. Initialize its schema in SQLite. Run each leaderboard operation in a single transaction, supplying the server time in milliseconds. Schedule the returned next expiry and run `prune` at that time. Use its return value to schedule the following deletion. Allow only the intended game origins for cross-origin requests.
 
+Serve the session route at `GET /api/scores/session` and the board at `/api/scores`. Supply `sessions(secret)` from [validation.js](server/validation.js) as the fourth argument of `scoresRequest`. Use a private random key of at least 32 bytes. Keep it stable between deployments. Key changes invalidate games in progress. Use the same release of `src/replay.js`, `src/round.js` and `src/roster.js` on both sides. Return `result.board` from the transaction on success and `{conflict: true}` on a conflicting retry. Do not accept unsigned totals from old clients.
+
 ## Publish
 
 Upload only the contents of `dist/`. Keep `index.html` and the `assets/` directory together. If your host supports cache controls, let browsers revalidate the HTML so it always points to the current versioned assets. Everything in the output is public. Keep credentials and hosting configuration outside the build.

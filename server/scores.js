@@ -3,15 +3,55 @@ export const lifetime = 30 * 24 * 60 * 60 * 1000;
 export const schema = `CREATE TABLE IF NOT EXISTS scores (
   id INTEGER PRIMARY KEY, run TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL, score INTEGER NOT NULL, expires INTEGER NOT NULL
-)`;
+);
+CREATE TABLE IF NOT EXISTS redeemed (
+  run TEXT PRIMARY KEY, expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS redeemed_expiry ON redeemed(expires)`;
 
-export function prune(sql, now) {
+function nextExpiry(sql, next) {
+  const receipt = sql("SELECT MIN(expires) AS next FROM redeemed")[0].next;
+  return receipt === null
+    ? next
+    : next === null
+      ? receipt
+      : Math.min(receipt, next);
+}
+
+function removeExpired(sql, now) {
   sql("DELETE FROM scores WHERE expires <= ?", now);
-  return sql("SELECT MIN(expires) AS next FROM scores")[0].next;
+  sql("DELETE FROM redeemed WHERE expires <= ?", now);
+}
+export function prune(sql, now) {
+  removeExpired(sql, now);
+  return nextExpiry(
+    sql,
+    sql("SELECT MIN(expires) AS next FROM scores")[0].next,
+  );
 }
 
 export function leaderboard(sql, now, entry) {
-  prune(sql, now);
+  removeExpired(sql, now);
+  // Redeemed IDs outlive early leaderboard removal. A retry cannot restore
+  // a replaced score, change the name, or extend the original expiry.
+  if (entry?.validUntil) {
+    if (entry.validUntil <= now) return { conflict: true };
+    const fresh = sql(
+      "INSERT OR IGNORE INTO redeemed(run,expires) VALUES (?,?) RETURNING run",
+      entry.run,
+      entry.validUntil,
+    ).length;
+    if (
+      !fresh &&
+      !sql(
+        "SELECT 1 FROM scores WHERE run=? AND name=? AND score=?",
+        entry.run,
+        entry.name,
+        entry.score,
+      ).length
+    )
+      return { conflict: true };
+  }
   if (entry) {
     sql(
       "INSERT INTO scores(run, name, score, expires) VALUES (?, ?, ?, ?) ON CONFLICT(run) DO NOTHING",
@@ -42,7 +82,7 @@ export function leaderboard(sql, now, entry) {
     : null;
   const next = rows.length ? Math.min(...rows.map((row) => row.expires)) : null;
   return {
-    next,
+    next: nextExpiry(sql, next),
     board: {
       entries: rows.map(({ name, score, expires }) => ({
         name,
@@ -55,14 +95,21 @@ export function leaderboard(sql, now, entry) {
   };
 }
 
+function playerName(value) {
+  if (typeof value !== "string") return null;
+  const name = value.normalize("NFC").trim().replace(/ +/g, " ");
+  return /^[\p{L}\p{M}\p{N} .'’_-]{1,18}$/u.test(name) &&
+    /[\p{L}\p{N}]/u.test(name)
+    ? name
+    : null;
+}
+
 export function submission(value) {
-  if (!value || typeof value.name !== "string" || typeof value.run !== "string")
-    return null;
+  if (!value || typeof value.run !== "string") return null;
   const { run, score } = value;
-  const name = value.name.normalize("NFC").trim().replace(/ +/g, " ");
+  const name = playerName(value.name);
   if (
-    !/^[\p{L}\p{M}\p{N} .'’_-]{1,18}$/u.test(name) ||
-    !/[\p{L}\p{N}]/u.test(name) ||
+    !name ||
     !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(run) ||
     !Number.isSafeInteger(score) ||
     score < 0 ||
@@ -73,7 +120,7 @@ export function submission(value) {
 }
 
 // Use the same HTTP contract in the local server and the hosted service.
-export async function scoresRequest(request, query, allowed = []) {
+export async function scoresRequest(request, query, allowed, sessions) {
   const { method, headers } = request;
   const origin = headers.get("Origin");
   const responseHeaders = new Headers({
@@ -86,7 +133,12 @@ export async function scoresRequest(request, query, allowed = []) {
   }
   const reply = (status, body = null) =>
     Response.json(body, { status, headers: responseHeaders });
-  if (new URL(request.url).pathname !== "/api/scores") return reply(404);
+  const path = new URL(request.url).pathname;
+  if (path === "/api/scores/session" && method === "GET") {
+    if (allowed.length && !origin) return reply(403);
+    return reply(200, await sessions.start());
+  }
+  if (path !== "/api/scores") return reply(404);
   if (method === "OPTIONS") {
     responseHeaders.set("Access-Control-Allow-Methods", "POST, GET");
     responseHeaders.set("Access-Control-Allow-Headers", "Content-Type");
@@ -97,20 +149,33 @@ export async function scoresRequest(request, query, allowed = []) {
   if (allowed.length && !origin) return reply(403);
   if (headers.get("content-type")?.split(";")[0] !== "application/json")
     return reply(415);
-  if (Number(headers.get("content-length")) > 1024) return reply(413);
-  let entry;
+  if (Number(headers.get("content-length")) > 4608) return reply(413);
+  let payload;
   try {
     let bytes = 0,
       body = "";
     const decoder = new TextDecoder();
     for await (const chunk of request.body) {
       bytes += chunk.byteLength;
-      if (bytes > 1024) return reply(413);
+      if (bytes > 4608) return reply(413);
       body += decoder.decode(chunk, { stream: true });
     }
-    entry = submission(JSON.parse(body + decoder.decode()));
+    payload = JSON.parse(body + decoder.decode());
   } catch {
     return reply(400);
   }
-  return entry ? reply(200, await query(entry)) : reply(400);
+  if (!payload || typeof payload !== "object") return reply(400);
+  if (payload.more !== true && !playerName(payload.name)) return reply(400);
+  const result = await sessions.validate(payload);
+  if (!result) return reply(422);
+  if (result.token) return reply(200, result);
+  if (payload.score !== result.score) return reply(422);
+  const entry = submission({
+    name: payload.name,
+    score: result.score,
+    run: result.run,
+  });
+  if (!entry) return reply(400);
+  const board = await query({ ...entry, validUntil: result.validUntil });
+  return board?.conflict ? reply(409) : reply(200, board);
 }

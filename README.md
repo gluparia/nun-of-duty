@@ -34,7 +34,17 @@ Zombies start at 2–10 hit points. Each of the first eight walks adds one hit p
 
 After a game, enter a public name of up to 18 characters and tap **Save**. You can play again without submitting. Open **High scores** from the pause menu to check the board. The board shows five scores per page. Each row includes the local date of submission beside the score. It opens at your rank when you qualify. The browser remembers the last submitted name in session storage for the current tab, including page reloads. If storage is unavailable, the name lasts until the page closes or reloads.
 
-The public board keeps up to 50 names, ranked by score. A new submission replaces the previous score for that name, even if the new score is lower. Capitalization and extra spaces do not change the name. Two players who use the same name share one entry. Earlier runs win ties. The server deletes each entry after 30 days, or sooner if displaced. It schedules the next expiry and checks the cutoff on each request. A random run identifier makes retries safe. The server validates names and score ranges. This is an anonymous arcade board. The game calculates the score on the device and the server does not independently replay the run.
+The public board keeps up to 50 names, ranked by score. A new submission replaces the previous score for that name, even if the new score is lower. Capitalization and extra spaces do not change the name. Two players who use the same name share one entry. Earlier runs win ties. The server deletes each entry after 30 days, or sooner if displaced. It schedules the next expiry and checks the cutoff on each request. The server calculates the rank and sets the submission date.
+
+### Score verification
+
+The score service issues a signed game ID, start time and random seed at the start of each game. If the service is unavailable, you can play without saving a score. Start a new game after reconnecting.
+
+The browser records shots, reloads and changes in the game state in memory. It sends these events only when you save. The service uses the same game rules to reproduce appearances, damage, ammunition, movement between locations and the loss of all three hearts. It checks the elapsed time against its clock and calculates the points again. It rejects an incorrect total or an incomplete game. Pauses and time spent on menus earn no extra points.
+
+Each request carries up to 512 events. For longer games, the service signs the intermediate state and returns it to the browser. Only the final request needs leaderboard storage. A retry cannot extend a score’s lifetime or restore a replaced entry. The server keeps a used game ID until its ticket expires, 30 days after issue. It does not store the event log.
+
+The board has no player accounts. Verification checks that the reported hits are possible under the game rules. It cannot verify physical mouse or touch input, reproduce aiming against the rendered scene or establish ownership of a name.
 
 ## Scoring
 
@@ -103,7 +113,7 @@ Install the Playwright browsers with `npx playwright install chromium firefox we
 
 Unit tests cover the first zombie and all nine opening gap lengths and every later target rate, all nine zombie hit counts, reloads, score decay, headshot damage, respawns, survival, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks portrait suspension, landscape resumption, firing, a headshot on a moving zombie, losing all three hearts, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips gameplay scenarios when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
 
-Score tests cover name replacement, ranking, retries, capacity, retention, validation, and the HTTP interface. Browser tests submit scores only to the local test server. Route tests check two complete circuits, the last encounter after the 30-second cutoff, pauses during a walk, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
+Score tests cover signed sessions, replay at different frame rates, long games, altered totals, timing, retries, name replacement, ranking, capacity, retention and the HTTP interface. Browser tests submit scores only to the local test server. Route tests check two complete circuits, the last encounter after the 30-second cutoff, pauses during a walk, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
 
 ## Commit privacy
 

@@ -8,6 +8,7 @@ export default defineConfig({
   expect: { timeout: 10000 },
   use: { baseURL: url || 'http://127.0.0.1:4173', screenshot: 'only-on-failure' },
   webServer: url ? undefined : {
+    env: { NOD_TEST_FIXTURES: '1' },
     command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
   },

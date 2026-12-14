@@ -1,12 +1,12 @@
 import { gameAudio } from "./audio.js";
 import { createHomeTip } from "./home-screen.js";
 import { setupFullscreen } from "./fullscreen.js";
-import { setupScores } from "./scores.js";
+import { setupScores, startSession } from "./scores.js";
 import { ui } from "./ui.js";
 import { magazine } from "./magazine.js";
 import { createAimTracker } from "./aim.js";
 import { setupControls } from "./motion.js";
-import { report, cast, voices } from "./start.js";
+import { report, cast, voices, initialSession } from "./start.js";
 import { createRenderer } from "./renderer.ts";
 import { createLoop } from "./loop.ts";
 import { manageLifecycle } from "./lifecycle.ts";
@@ -15,7 +15,8 @@ import { journey, releaseTree } from "./journey";
 import { shadow } from "./yard";
 import { createBlood } from "./blood.js";
 import { createFalls } from "./fall.js";
-import { round, step, pose, hit, reloadSeconds } from "./round";
+import { pose } from "./round";
+import { record, body, head, miss, refill } from "./replay.js";
 import { soft, rand } from "./model";
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector("canvas");
@@ -24,7 +25,8 @@ const portrait = () => innerWidth <= innerHeight;
 const controls = new AbortController();
 const listen = (el, type, listener) =>
   el.addEventListener(type, listener, { signal: controls.signal });
-let s = round(),
+let game = record(initialSession),
+  s = game.s,
   pitch = 0,
   yaw = 0,
   aimX = 0,
@@ -109,8 +111,7 @@ const { tone, toggle, play, stopVoice } = gameAudio(
 const updateMagazine = magazine($("reload"), $("ammo"), play);
 setupFullscreen(window, $("fullscreen"), controls.signal, message);
 function reload() {
-  if (paused() || (s.travel && s.ammo) || s.reload || s.ammo === 6) return;
-  s.reload = reloadSeconds;
+  if (paused() || !game.act(refill)) return;
   hud();
 }
 function reward(points, headshot, damage) {
@@ -140,14 +141,15 @@ function loseHeart() {
 function shoot() {
   if (blocked() || s.reload) return;
   s.running = true;
-  s.ammo--;
+  const before = s.nun.remaining,
+    previousScore = s.score;
+  if (!game.act(!contact ? miss : contact.headshot ? head : body)) return;
   kick = 0.038;
   $("reticle").firstElementChild.animate([{ scale: 1.22 }, { scale: 1 }], 180);
   play("shot");
   // Use exactly the result displayed by the most recently rendered frame.
   if (contact) {
-    const before = s.nun.remaining;
-    const points = hit(s, contact.headshot);
+    const points = s.score - previousScore;
     if (before > s.nun.remaining)
       blood.spray(contact.point, s.nun.zombie, s.fatalHeadshot);
     play(contact.headshot ? "critical" : "impact", 0.075);
@@ -158,7 +160,6 @@ function shoot() {
       contact = null;
     }
   }
-  if (!s.ammo) reload();
   hud();
 }
 $("reload").onclick = reload;
@@ -181,7 +182,7 @@ function pause() {
   $("result").textContent = ui.score + "  " + s.score;
   $("resume").hidden = !s.hearts;
   $("restart").textContent = s.hearts ? ui.restart : ui.again;
-  scores.open(s.hearts === 0, s.score);
+  scores.open(s.hearts === 0, game);
   if (!portrait()) menu.showModal();
 }
 function resume() {
@@ -197,11 +198,16 @@ menu.oncancel = (e) => {
 };
 $("pause").onclick = pause;
 $("resume").onclick = resume;
-$("restart").onclick = () => {
+$("restart").onclick = async () => {
+  $("restart").disabled = true;
+  const session = await startSession();
+  $("restart").disabled = false;
+  if (!s.paused || controls.signal.aborted || portrait()) return;
   falls.clear();
   blood.clear();
   places.restart();
-  s = round();
+  game = record(session);
+  s = game.s;
   cast.select(s.nun);
   for (const el of [$("damage"), $("reward"), $("hearts")])
     for (const animation of el.getAnimations({ subtree: true }))
@@ -284,7 +290,7 @@ function draw(dt) {
     loading = s.reload > 0;
   const previous = s.nun,
     place = s.place;
-  step(s, dt);
+  game.tick(dt);
   if (s.travel && !canvas.dataset.travel) {
     drag = null;
     aimX = yaw;

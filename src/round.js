@@ -73,7 +73,7 @@ function appearance(random, previous, stage = 0) {
 }
 
 export function killPoints(seconds, headshot) {
-  const base = Math.round(100 / (1 + seconds / 2));
+  const base = Math.round(100 / (1 + Math.round(seconds * 1e6) / 2e6));
   return headshot ? base * 2 : base;
 }
 
@@ -144,7 +144,7 @@ function timeToExit(s) {
 export function step(s, dt, random = Math.random) {
   if (!s.running || s.paused || !s.hearts) return;
   if (s.reload > 0) {
-    s.reload = Math.max(0, s.reload - dt);
+    s.reload = s.reload <= dt + epsilon ? 0 : s.reload - dt;
     if (!s.reload) s.ammo = 6;
   }
   s.flinch = Math.max(0, s.flinch - dt);
@@ -181,13 +181,13 @@ export function step(s, dt, random = Math.random) {
 function advanceNun(s, dt, random, leaving) {
   if (s.fall) {
     s.fall += dt;
-    if (!leaving && s.fall > 1.12) next(s, random);
+    if (!leaving && s.fall > 1.12 + epsilon) next(s, random);
     return;
   }
   if (s.recovery) {
     if (leaving) return;
     s.recovery -= dt;
-    if (s.recovery <= 0) next(s, random);
+    if (s.recovery <= epsilon) next(s, random);
     return;
   }
   s.age += dt;
@@ -198,7 +198,7 @@ function advanceNun(s, dt, random, leaving) {
       s.recovery = 0.85;
       if (!s.hearts) s.running = false;
     }
-  } else if (!leaving && exposed >= exposure + 0.88) {
+  } else if (!leaving && exposed + epsilon >= exposure + 0.88) {
     next(s, random);
   }
 }

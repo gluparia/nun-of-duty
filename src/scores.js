@@ -1,42 +1,69 @@
+import { batchSize } from "./replay.js";
 import { ui } from "./ui.js";
 const pageSize = 5;
 const nameKey = "nun-of-duty.player";
 let endpoint;
 
-// Local HTTP playtests may lack the secure-context randomUUID method.
-function randomId() {
-  const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20),
-  ].join("-");
-}
-
-async function loadBoard(entry, signal) {
+async function service(signal) {
   const options = { signal, cache: "no-store", credentials: "omit" };
   if (!endpoint) {
     const config = await fetch("./score-service.json", options);
     if (!config.ok) throw Error("Missing score service");
     endpoint = (await config.json()).url;
   }
-  const response = await fetch(
-    endpoint,
-    entry
-      ? {
-          ...options,
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(entry),
-        }
-      : options,
-  );
-  if (!response.ok) throw Error(String(response.status));
-  return response.json();
+  return options;
+}
+
+export async function startSession() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try {
+    const options = await service(controller.signal);
+    const response = await fetch(endpoint + "/session", options);
+    if (!response.ok) return null;
+    const { token, seed } = await response.json();
+    return typeof token === "string" &&
+      token &&
+      Number.isInteger(seed) &&
+      seed > 0
+      ? { token, seed }
+      : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function loadBoard(entry, signal) {
+  const options = await service(signal);
+  async function request(data) {
+    const response = await fetch(
+      endpoint,
+      data
+        ? {
+            ...options,
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(data),
+          }
+        : options,
+    );
+    if (!response.ok) throw Error(String(response.status));
+    return response.json();
+  }
+  if (!entry) return request();
+  const { name, score, events } = entry;
+  let token = entry.token;
+  const size = batchSize * 3;
+  for (let i = 0; i < events.length; i += size) {
+    const block = btoa(String.fromCharCode(...events.slice(i, i + size)));
+    if (i + size >= events.length)
+      return request({ token, events: block, name, score });
+    const next = await request({ token, events: block, more: true });
+    token = next.token;
+  }
+  throw Error("422");
 }
 
 export function setupScores(menu, signal) {
@@ -60,7 +87,8 @@ export function setupScores(menu, signal) {
     entries = [],
     rank = 0,
     score,
-    run,
+    session,
+    events,
     request,
     timer;
   try {
@@ -139,8 +167,13 @@ export function setupScores(menu, signal) {
     } catch (error) {
       if (request !== current) return;
       if (entry) {
-        field.disabled = save.disabled = false;
-        note.textContent = error.message === "400" ? ui.invalidName : ui.failed;
+        const rejected = ["409", "413", "422"].includes(error.message);
+        field.disabled = save.disabled = rejected;
+        note.textContent = rejected
+          ? ui.unverified
+          : error.message === "400"
+            ? ui.invalidName
+            : ui.failed;
       }
       if (!entries.length) {
         status.textContent = ui.unavailable;
@@ -162,15 +195,15 @@ export function setupScores(menu, signal) {
       update();
     } else cancel();
   }
-  function open(ended, points) {
-    score = points;
+  function open(ended, game) {
+    score = game.s.score;
     toggle.hidden = ended;
     form.hidden = !ended;
     if (ended) {
-      run = crypto.randomUUID?.() ?? randomId();
+      ({ session, events } = game);
       field.value = lastName;
-      field.disabled = save.disabled = false;
-      note.textContent = "";
+      field.disabled = save.disabled = !session;
+      note.textContent = session ? "" : ui.unranked;
       form.classList.remove("done");
     }
     show(ended);
@@ -209,7 +242,7 @@ export function setupScores(menu, signal) {
     } catch {
       /* Memory only. */
     }
-    update({ name, score, run });
+    update({ name, score, token: session.token, events });
   });
   signal.addEventListener("abort", cancel, { once: true });
   return { open, back, close: cancel };

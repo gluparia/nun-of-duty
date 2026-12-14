@@ -1,3 +1,4 @@
+import { sessions } from "./validation.js";
 import { DatabaseSync } from "node:sqlite";
 import { schema, leaderboard, scoresRequest, prune } from "./scores.js";
 
@@ -6,6 +7,23 @@ export function localScores(server) {
   const db = new DatabaseSync(":memory:");
   db.exec(schema);
   const sql = (statement, ...args) => db.prepare(statement).all(...args);
+  const secret = crypto.randomUUID();
+  const verifier = sessions(secret);
+  if (process.env.NOD_TEST_FIXTURES === "1") {
+    // The browser suite fast-forwards the animation clock. Only this local,
+    // in-memory preview issues earlier tickets and deterministic appearances.
+    verifier.start = sessions(secret, {
+      clock: () => Date.now() - 3600000,
+      seed: () => 117718,
+    }).start;
+    ["Flora", "Luca", "Elena", "Mario", "Paolo", "Ada"].forEach((name, i) =>
+      leaderboard(sql, Date.now(), {
+        name,
+        score: 8800 - i * 680,
+        run: crypto.randomUUID(),
+      }),
+    );
+  }
   const cleanup = setInterval(() => prune(sql, Date.now()), 60000);
   cleanup.unref();
   server.httpServer?.once("close", () => {
@@ -18,16 +36,22 @@ export function localScores(server) {
       res.end(JSON.stringify({ url: "./api/scores" }));
       return;
     }
-    if (req.url !== "/api/scores") return next();
+    if (!["/api/scores", "/api/scores/session"].includes(req.url))
+      return next();
     try {
-      const request = new Request("http://localhost/api/scores", {
+      const request = new Request("http://localhost" + req.url, {
         method: req.method,
         headers: req.headers,
         ...(req.method === "POST" ? { body: req, duplex: "half" } : {}),
       });
       const answer = await scoresRequest(
         request,
-        (entry) => leaderboard(sql, Date.now(), entry).board,
+        (entry) => {
+          const result = leaderboard(sql, Date.now(), entry);
+          return result.board ?? result;
+        },
+        [],
+        verifier,
       );
       res.writeHead(answer.status, Object.fromEntries(answer.headers));
       res.end(await answer.text());

@@ -443,7 +443,7 @@ test("motion starts only after the player selects Enable tilt", async ({
     "Tilt",
   );
   if (!process.env.TEST_URL)
-    await expect(page.locator("#score-list bdi")).toHaveText(["Vera"]);
+    await expect(page.locator("#score-list bdi")).toHaveText(["Città D’Aosta"]);
 });
 
 test("a headshot stops a charge and three contacts end a run", async ({
@@ -567,12 +567,12 @@ test("a headshot stops a charge and three contacts end a run", async ({
     const selected = page.locator('#score-filters [aria-pressed="true"]');
     await expect(selected).toHaveText("Drag");
     await page.locator('[data-mode="tilt"]').click();
-    await expect(page.locator("#score-list bdi")).toHaveText(["Vera"]);
+    await expect(page.locator("#score-list bdi")).toHaveText(["Città D’Aosta"]);
     await expect(page.locator("#next")).toBeDisabled();
     await page.locator('[data-mode="mouse"]').click();
     await expect(page.locator("#score-list bdi")).toHaveText(["Iris"]);
     await page.locator('[data-mode="all"]').click();
-    await expect(page.locator("#score-list bdi").first()).toHaveText("Vera");
+    await expect(page.locator("#score-list bdi").first()).toHaveText("Città D’Aosta");
     await expect(page.locator("#score-list small")).toHaveText([
       "Tilt",
       "Mouse",
@@ -596,6 +596,11 @@ test("a headshot stops a charge and three contacts end a run", async ({
     await expect(page.locator("#save-score")).toBeHidden();
     await expect(page.locator("#entry-note")).toContainText("All #9");
     await expect(page.locator("#score-list .mine small")).toHaveText("Drag");
+    // The existing Tilt entry with the same name keeps its own score.
+    await page.locator('[data-mode="tilt"]').click();
+    await expect(page.locator("#score-list bdi")).toHaveText(["Città D’Aosta"]);
+    await expect(page.locator("#score-list b")).toHaveText(["9500"]);
+    await expect(page.locator("#score-list .mine")).toHaveCount(0);
     await page.locator('[data-mode="mouse"]').click();
     await expect(page.locator("#score-list .mine")).toHaveCount(0);
     await expect(page.locator("#pages")).toHaveText("1 / 1");

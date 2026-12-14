@@ -82,7 +82,8 @@ export function leaderboard(sql, now, entry) {
     "SELECT id, name, score, run, expires, mode FROM scores ORDER BY id",
   );
   const latest = new Map();
-  for (const row of all) latest.set(row.name.toLowerCase(), row);
+  for (const row of all)
+    latest.set(row.mode + ":" + row.name.toLowerCase(), row);
   const rows = [...latest.values()]
     .sort((a, b) => b.score - a.score || a.id - b.id)
     .slice(0, 50);

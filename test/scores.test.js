@@ -26,7 +26,7 @@ const entry = (score, name = "Ada") => ({
   score,
 });
 
-test("the top 50 distinct names survive and earlier runs win ties", (t) => {
+test("the top 50 entries survive and earlier runs win ties", (t) => {
   const sql = fixture(t);
   for (let i = 1; i <= 50; i++) leaderboard(sql, 1, entry(i, "Ada" + i));
   const low = leaderboard(sql, 2, entry(1, "late"));
@@ -45,7 +45,7 @@ test("the top 50 distinct names survive and earlier runs win ties", (t) => {
   ]);
 });
 
-test("a new run replaces the same name, resets expiry and changes rank even for a lower score", (t) => {
+test("a new run replaces the same name in the same mode, resets expiry and changes rank even for a lower score", (t) => {
   const sql = fixture(t);
   leaderboard(sql, 1, entry(900, "Sofìa B"));
   leaderboard(sql, 2, entry(500, "Luca"));
@@ -217,13 +217,20 @@ test("two clients share scores and the server rejects invalid payloads and origi
   ]);
   const second = await play(" ada ", false);
   now += 500000;
-  assert.equal((await (await post(second)).json()).rank, 1);
-  assert.equal((await post(first)).status, 409);
+  const saved = await (await post(second)).json();
+  assert.equal(saved.rank, 2);
+  assert.equal(saved.modeRank, 1);
+  assert.equal((await post(first)).status, 200);
   assert.deepEqual((await (await request("GET")).json()).entries, [
+    { name: "Ada", score: 160, submittedAt: 501000, mode: "mouse" },
     { name: "ada", score: 0, submittedAt: now, mode: "tilt" },
   ]);
   assert.equal(prune(sql, now), 1000 + lifetime);
-  assert.equal(prune(sql, 1000 + lifetime), 501100 + lifetime);
+  assert.equal(prune(sql, 1000 + lifetime), 501000 + lifetime);
+  assert.equal(prune(sql, 501000 + lifetime), 501100 + lifetime);
+  assert.deepEqual(leaderboard(sql, 501000 + lifetime).board.entries, [
+    saved.entries[1],
+  ]);
   now += lifetime;
   assert.equal((await post(second)).status, 422);
   assert.equal(prune(sql, now), null);
@@ -265,7 +272,7 @@ test("existing scores gain Tilt once, preserving IDs, dates and subsequent contr
   );
   assert.throws(() => sql("UPDATE scores SET mode='all'"));
 });
-test("mode ranks keep the global tie order and names are unique across controls", (t) => {
+test("mode ranks keep the global tie order and a name can appear in each mode", (t) => {
   const sql = fixture(t);
   leaderboard(sql, 1, { ...entry(450, "Ada"), mode: "tilt" });
   leaderboard(sql, 2, entry(350, "Bea"));
@@ -277,10 +284,48 @@ test("mode ranks keep the global tie order and names are unique across controls"
     ...entry(300, "BEA"),
     mode: "tilt",
   }).board;
-  assert.equal(next.rank, 4);
+  assert.equal(next.rank, 5);
   assert.equal(next.modeRank, 2);
   assert.deepEqual(
     next.entries.filter((e) => e.mode === "drag").map((e) => e.name),
-    ["Dia"],
+    ["Bea", "Dia"],
   );
+  const mouse = leaderboard(sql, 6, {
+    ...entry(420, "bea"),
+    mode: "mouse",
+  }).board;
+  assert.equal(mouse.rank, 2);
+  assert.equal(mouse.modeRank, 1);
+  const changed = leaderboard(sql, 7, submission(entry(30, "  bEa "))).board;
+  assert.equal(changed.rank, 6);
+  assert.equal(changed.modeRank, 2);
+  assert.deepEqual(
+    changed.entries.filter((r) => r.name.toLowerCase() === "bea"),
+    [
+      { name: "bea", score: 420, mode: "mouse", submittedAt: 6 },
+      { name: "BEA", score: 300, mode: "tilt", submittedAt: 5 },
+      { name: "bEa", score: 30, mode: "drag", submittedAt: 7 },
+    ],
+  );
+});
+
+test("a second control competes for a separate place in the same top 50", (t) => {
+  const sql = fixture(t);
+  for (let i = 1; i <= 50; i++) leaderboard(sql, i, entry(i, "P" + i));
+  const low = leaderboard(sql, 51, { ...entry(0, "P50"), mode: "mouse" }).board;
+  assert.equal(low.rank, 0);
+  assert.equal(low.entries[0].score, 50);
+  const top = leaderboard(sql, 52, {
+    ...entry(51, "P50"),
+    mode: "mouse",
+  }).board;
+  assert.equal(top.entries.length, 50);
+  assert.deepEqual(
+    top.entries.slice(0, 2).map((r) => [r.name, r.mode]),
+    [
+      ["P50", "mouse"],
+      ["P50", "drag"],
+    ],
+  );
+  assert.equal(top.entries.at(-1).score, 2);
 });

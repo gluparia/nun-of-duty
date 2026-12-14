@@ -25,7 +25,7 @@ export function localScores(server) {
       }),
     );
     for (const [name, score, mode] of [
-      ["Vera", 9500, "tilt"],
+      ["Città D’Aosta", 9500, "tilt"],
       ["Iris", 9050, "mouse"],
     ])
       leaderboard(sql, Date.now(), {

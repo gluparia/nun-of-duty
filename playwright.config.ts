@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const url = process.env.TEST_URL
+const touch = { testIgnore: '**/tests/desktop.spec.ts' }
 export default defineConfig({
   testMatch: '**/tests/*.spec.ts',
   workers: 1,
@@ -16,8 +17,8 @@ export default defineConfig({
     { name: 'chromium', use: { browserName: 'chromium' } },
     { name: 'firefox', use: { browserName: 'firefox' } },
     { name: 'webkit', use: { browserName: 'webkit' } },
-    { name: 'android', use: { ...devices['Pixel 7'] } },
-    { name: 'ios', use: { ...devices['iPhone 13'] } },
-    { name: 'tablet', use: { ...devices['iPad Pro 11'] } },
+    { name: 'android', ...touch, use: { ...devices['Pixel 7'] } },
+    { name: 'ios', ...touch, use: { ...devices['iPhone 13'] } },
+    { name: 'tablet', ...touch, use: { ...devices['iPad Pro 11'] } },
   ],
 })

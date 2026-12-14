@@ -1,12 +1,12 @@
 import { ui } from "./ui.js";
 
-export function setupFullscreen(win, button, signal, notify) {
+export function setupFullscreen(win, button, signal, notify, desktop = false) {
   const { document: doc, navigator } = win;
   const android =
     navigator.userAgentData?.platform === "Android" ||
     /\bAndroid\b/i.test(navigator.userAgent);
   if (
-    !android ||
+    (!android && !desktop) ||
     !doc.fullscreenEnabled ||
     !doc.documentElement.requestFullscreen
   )
@@ -36,4 +36,5 @@ export function setupFullscreen(win, button, signal, notify) {
   doc.addEventListener("fullscreenchange", sync, { signal });
   mode.addEventListener("change", sync, { signal });
   sync();
+  return toggle;
 }

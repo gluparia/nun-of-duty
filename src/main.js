@@ -5,7 +5,8 @@ import { setupScores, startSession } from "./scores.js";
 import { ui } from "./ui.js";
 import { magazine } from "./magazine.js";
 import { createAimTracker } from "./aim.js";
-import { setupControls } from "./motion.js";
+import { setupMouse } from "./mouse.js";
+import { desktopControls, setupControls } from "./motion.js";
 import { report, cast, voices, initialSession } from "./start.js";
 import { createRenderer } from "./renderer.ts";
 import { createLoop } from "./loop.ts";
@@ -109,7 +110,23 @@ const { tone, toggle, play, stopVoice } = gameAudio(
   voices,
 );
 const updateMagazine = magazine($("reload"), $("ammo"), play);
-setupFullscreen(window, $("fullscreen"), controls.signal, message);
+const desktop = desktopControls(window);
+const fullscreen = setupFullscreen(
+  window,
+  $("fullscreen"),
+  controls.signal,
+  message,
+  desktop,
+);
+const mouse = desktop
+  ? setupMouse(canvas, controls.signal, {
+      aim: aimBy,
+      fire: shoot,
+      pause,
+      notify: message,
+      fullscreen,
+    })
+  : null;
 function reload() {
   if (paused() || !game.act(refill)) return;
   hud();
@@ -177,6 +194,7 @@ function pause() {
   if (s.paused) return;
   stopVoice();
   s.paused = true;
+  mouse?.release();
   drag = null;
   menu.querySelector("h1").textContent = s.hearts ? ui.paused : ui.gameOver;
   $("result").textContent = ui.score + "  " + s.score;
@@ -191,6 +209,7 @@ function resume() {
   s.paused = false;
   scores.close();
   menu.close();
+  mouse?.resume();
 }
 menu.oncancel = (e) => {
   e.preventDefault();
@@ -223,7 +242,7 @@ listen(document, "visibilitychange", () => {
 // A small amount of finger motion is normal during a tap. Once a drag
 // starts, lifting the pointer must never fire, even back at the origin.
 listen(canvas, "pointerdown", (e) => {
-  if (blocked() || drag || e.button !== 0) return;
+  if (blocked() || mouse?.locked() || drag || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
   drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
 });
@@ -235,12 +254,16 @@ listen(canvas, "pointermove", (e) => {
   drag.moved = true;
   drag.x = e.clientX;
   drag.y = e.clientY;
-  const k = (camera.fov * Math.PI) / 180 / canvas.clientHeight;
+  aimBy(dx, dy, e.pointerType === "mouse" && mouse ? mouse.sensitivity() : 1);
+});
+function aimBy(dx, dy, sensitivity) {
+  if (blocked()) return;
+  const k = (camera.fov * Math.PI * sensitivity) / 180 / canvas.clientHeight;
   aimX = clamp(aimX - dx * k, -0.38, 0.38);
   aimY = clamp(aimY - dy * k, -0.31, 0.19);
   tracker.reset();
   s.running = true;
-});
+}
 function endDrag(e) {
   if (drag?.id !== e.pointerId) return;
   const tap =
@@ -251,7 +274,16 @@ function endDrag(e) {
 for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
   listen(canvas, event, endDrag);
 listen(window, "keydown", (e) => {
-  if (e.repeat || portrait() || homeTip.open || guide.open) return;
+  if (
+    e.repeat ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey ||
+    portrait() ||
+    homeTip.open ||
+    guide.open
+  )
+    return;
   if (e.key === "Escape" && !s.paused) {
     e.preventDefault();
     pause();
@@ -264,6 +296,8 @@ listen(window, "keydown", (e) => {
     shoot();
   }
   if (e.code === "KeyR") reload();
+  if (desktop && e.code === "KeyF") fullscreen?.();
+  if (desktop && e.code === "KeyM") $("sound").click();
 });
 function aimWithMotion(e) {
   if (drag || blocked()) return;
@@ -316,7 +350,7 @@ function draw(dt) {
   shade.position.set(pos.x, 0.049, pos.z);
   specks.position.y = 0.36 * Math.sin(clock * 0.67);
   specks.position.x = 0.46 * Math.sin(clock * 0.35);
-  const f = 1 - Math.exp(-dt * (tilt && !drag ? 10 : 26));
+  const f = mouse?.locked() ? 1 : 1 - Math.exp(-dt * (tilt && !drag ? 10 : 26));
   pitch += (aimY - pitch) * f;
   yaw += (aimX - yaw) * f;
   places.render(s, clock, yaw, pitch + kick);
@@ -361,6 +395,7 @@ const updateGuide = setupControls(
   controls.signal,
   aimWithMotion,
   message,
+  mouse,
 );
 const updateHomeTip = createHomeTip(window, homeTip, controls.signal, orient);
 function orient() {
@@ -372,6 +407,7 @@ function orient() {
     aimX = yaw;
     aimY = pitch;
     if (portrait()) {
+      if (mouse?.locked()) pause();
       stopVoice();
       menu.close();
     } else if (s.paused && !menu.open) menu.showModal();

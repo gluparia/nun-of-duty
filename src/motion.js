@@ -8,6 +8,13 @@ function isAppleTouchDevice(nav) {
   );
 }
 
+export function desktopControls(win) {
+  const nav = win.navigator;
+  if (isAppleTouchDevice(nav) || /Android/i.test(nav.userAgent)) return false;
+  // A touch-screen laptop can still have a mouse as its primary pointer.
+  return !nav.maxTouchPoints || win.matchMedia("(pointer: fine)").matches;
+}
+
 function permissionAPI(target) {
   return [target.DeviceOrientationEvent, target.DeviceMotionEvent].find(
     (sensor) => typeof sensor?.requestPermission === "function",
@@ -41,7 +48,7 @@ export async function startMotion(target, signal, onMotion, notify) {
     target.addEventListener("devicemotion", onMotion, { signal });
 }
 
-export function setupControls(win, dialog, signal, onMotion, notify) {
+export function setupControls(win, dialog, signal, onMotion, notify, mouse) {
   const touch =
     win.navigator.maxTouchPoints > 0 || isAppleTouchDevice(win.navigator);
   // Desktop browsers can expose sensor classes without a physical sensor.
@@ -50,26 +57,22 @@ export function setupControls(win, dialog, signal, onMotion, notify) {
     (touch && (win.DeviceMotionEvent || win.DeviceOrientationEvent));
   const allow = dialog.querySelector("#allow-motion");
   const manual = dialog.querySelector("#manual");
-  allow.hidden = !available;
-  if (!available) {
+  allow.hidden = !!mouse || !available;
+  if (!mouse && !available) {
     dialog.querySelector("[data-copy=tiltHelp]").innerHTML = ui.noTilt;
     manual.textContent = ui.play;
   }
-  if (!touch) {
-    dialog.querySelector("[data-copy=fireHelp]").innerHTML = ui.mouseHelp;
-    dialog.querySelector("[data-copy=reloadHelp]").innerHTML = ui.keyReloadHelp;
-  }
-
   let chosen = false;
   function choose(event) {
     event.preventDefault();
     if (chosen || !dialog.open) return;
     chosen = true;
     dialog.close();
-    if (available && event.currentTarget === allow)
+    if (mouse) mouse.start(event.currentTarget);
+    else if (available && event.currentTarget === allow)
       startMotion(win, signal, onMotion, notify);
   }
-  for (const button of [allow, manual])
+  for (const button of mouse ? [mouse.play, manual] : [allow, manual])
     button.addEventListener("click", choose, { signal });
   dialog.addEventListener("cancel", choose, { signal });
   return (eligible) => {

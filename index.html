@@ -230,7 +230,46 @@
           <span data-copy="reloadHelp"></span>
         </li>
       </ul>
+      <div id="pc-help" hidden>
+        <div class="mouse-actions">
+          <svg viewBox="0 0 38 52" aria-hidden="true">
+            <rect x="4" y="6" width="30" height="42" rx="15" />
+            <path d="M4 23h30M19 6v17" />
+            <path
+              d="M7 20a12 12 0 0 1 9-11v11Z"
+              fill="currentColor"
+              stroke="none"
+            />
+            <rect x="17" y="13" width="4" height="8" rx="2" fill="#101527" />
+          </svg>
+          <div>
+            <div id="mouse-aim" data-copy="mouseAim"></div>
+            <div data-copy="mouseFire"></div>
+          </div>
+        </div>
+        <div class="pc-keys">
+          <div><kbd>R</kbd><span data-copy="reload"></span></div>
+          <div><kbd>Esc</kbd><span data-copy="pause"></span></div>
+          <div id="pc-fullscreen">
+            <kbd>F</kbd><span data-copy="enterScreen"></span>
+          </div>
+          <div><kbd>M</kbd><span data-copy="muteKey"></span></div>
+        </div>
+        <div class="sensitivity">
+          <label for="sensitivity" data-copy="sensitivity"></label>
+          <input
+            id="sensitivity"
+            type="range"
+            min="25"
+            max="200"
+            step="5"
+            value="100"
+          />
+          <output for="sensitivity" id="sensitivity-value">100%</output>
+        </div>
+      </div>
       <div class="guide-actions">
+        <button id="mouse-play" hidden data-copy="mousePlay"></button>
         <button id="allow-motion" data-copy="allowTilt"></button>
         <button id="manual" data-copy="dragOnly"></button>
       </div>

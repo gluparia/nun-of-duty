@@ -58,11 +58,31 @@ The crosshair turns red over the body and gold over the head. Body hits deal one
 
 ## Controls
 
-- Play in landscape. Turning to portrait freezes the run and shows a rotation prompt. Turn back to resume. If the pause or game-over menu was open, it returns instead.
+Play in landscape. A portrait view stops the game and shows the rotation prompt. Return to landscape to continue. If the browser released your mouse, click **Resume**.
+
+### PC
+
+Select **Play with mouse** to capture the pointer. Move the mouse without holding a button. The camera moves under the fixed crosshair. Mouse capture uses the [Pointer Lock API](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_Lock_API). A mouse movement changes the view on the next frame. The scoring rules are the same for all input methods.
+
+| Action | Control |
+| --- | --- |
+| Aim | Move the mouse |
+| Fire | Left-click or press Space |
+| Reload | R |
+| Enter or leave full screen | F, where supported |
+| Turn sound on or off | M |
+| Pause and release the mouse | Esc |
+
+Adjust **Mouse sensitivity** before play or on the pause screen. The range is 25% to 200%. The default is 100%. The browser stores your setting on this device when local storage is available.
+
+Click **Resume** to capture the pointer again. Some browsers release the mouse when you leave full screen. The game pauses when capture ends. If the browser blocks capture, drag to aim and click to fire. You can also select **Drag only** at startup. Releasing a drag does not fire.
+
+### Phones and tablets
+
 - The controls guide opens once per page load in landscape. Choose **Enable tilt** to aim by moving your phone. Allow access to the accelerometer if the browser asks. The game requests permission directly from that button.
-- Choose **Drag only** to play without motion access. This can make aiming harder. If you deny permission, you can still drag. Reload the page to choose again. On a desktop without motion controls, select **Play**.
+- Choose **Drag only** to play without motion access. This can make aiming harder. If you deny permission, you can still drag. Reload the page to choose again.
 - Hold the phone comfortably as you grant access. Turn left or right like a camera and tip up or down. The scene moves under the centered crosshair and stays in place when you stop. Pause and resume to use a new hand position for the current view.
-- Drag on the scene to aim with a mouse or touchscreen. Tap or click anywhere on the playfield or press Space to fire at the centered crosshair. Releasing a drag won't fire.
+- Drag on the touchscreen to aim. Tap anywhere on the playfield to fire at the centered crosshair. Releasing a drag won't fire.
 - Tap the cylinder beside the ammo counter or press R to reload early. The six indicators fill in sequence, and a final click signals that the 0.95-second reload is complete. Tap pause or press Escape to pause.
 
 The browser tab, Home Screen, rotation prompt, score badge and pause menu use the same gold Charmer emblem. In Safari, tap **Share** (under **•••** on some layouts), then **Add to Home Screen**. Turn on **Open as Web App** if available and tap **Add**. Open the game from the new icon to play without Safari’s toolbars. If iOS keeps a previous icon, remove the old shortcut and add it again.
@@ -71,7 +91,7 @@ Before a run, iPhone Safari shows these steps in landscape if the visible page i
 
 On Android, tap the four corners beside the sound button to enter or exit full screen. This button uses the browser’s Fullscreen API on the entire page so the controls stay visible. The browser requires a tap. If the browser blocks the request, the game stays playable. The installed game requests full screen at launch through the web app manifest. Browsers that do not support this display mode can fall back to standalone mode. The button stays hidden when the installed game already fills the screen or the API is unavailable.
 
-Switching apps pauses an active run. Tap Resume on return to restore sound. The mute setting persists when switching apps. Reduce Motion disables cylinder rotation, head bob and side-to-side sway during walks.
+When the browser hides the game, the current run pauses. Select **Resume** on return to restore sound. The mute setting persists when switching apps. Reduce Motion disables cylinder rotation, head bob and side-to-side sway during walks.
 
 ## Local development
 
@@ -112,6 +132,8 @@ The [cast artwork](src/cast) includes the Baker, Elder, Grin, Charmer, Mother Su
 Install the Playwright browsers with `npx playwright install chromium firefox webkit`. On Linux, install the corresponding system libraries. Run `npm run check` for lint, TypeScript checks, simulation and resolution tests, production build and browser tests. Run locally or on authorized self-hosted infrastructure.
 
 Unit tests cover the first zombie and all nine opening gap lengths and every later target rate, all nine zombie hit counts, reloads, score decay, headshot damage, respawns, survival, turns across zero degrees, stationary readings, calibration and sensor fallback. Playwright simulates motion permission and a turn with the crosshair centered. It also checks portrait suspension, landscape resumption, firing, a headshot on a moving zombie, losing all three hearts, pausing, restarting, WebGL recovery where supported, and the error message for unavailable WebGL. It skips gameplay scenarios when a browser cannot initialize WebGL 2. Check motion permission, tilt and touch on physical iOS and Android devices before treating emulation as device coverage.
+
+Desktop checks cover mouse capture, loss of capture, manual aiming, adjustable sensitivity, keyboard shortcuts, full screen and return from pause. Some headless browsers block pointer capture. Use a headed browser to check capture on those engines.
 
 Score tests cover signed sessions, replay at different frame rates, long games, altered totals, timing, retries, name replacement, ranking, capacity, retention and the HTTP interface. Browser tests submit scores only to the local test server. Route tests check two complete circuits, the last encounter after the 30-second cutoff, pauses during a walk, reloads and the zombie schedule. Audio tests simulate switching apps, a rejected resume attempt and restoring a muted page.
 

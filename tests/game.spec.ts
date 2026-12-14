@@ -174,6 +174,21 @@ test.describe("Italian interface", () => {
     await page.setViewportSize({ width: 844, height: 280 });
     await page.clock.fastForward(100);
     await expect(canvas).toHaveAttribute("data-orientation", "landscape");
+    if (!info.project.use.hasTouch) {
+      await expect(page.locator("#pc-help")).toContainText("Muovi il mouse");
+      await expect(page.locator("#sensitivity")).toHaveAccessibleName(
+        "Sensibilità del mouse",
+      );
+      expect(
+        await page
+          .locator("#guide")
+          .evaluate((el) => el.scrollHeight <= el.clientHeight),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath("pc-italian.png"),
+        scale: "css",
+      });
+    }
     if (info.project.name !== "ios") await chooseManual(page);
     const fullscreen = page.locator("#fullscreen");
     if (info.project.name === "android") {
@@ -191,6 +206,11 @@ test.describe("Italian interface", () => {
       expect(await page.evaluate(() => !!document.fullscreenElement)).toBe(
         false,
       );
+    } else if (
+      !info.project.use.hasTouch &&
+      (await page.evaluate(() => document.fullscreenEnabled))
+    ) {
+      await expect(fullscreen).toHaveAccessibleName("Schermo intero");
     } else await expect(fullscreen).toBeHidden();
     if (info.project.name === "ios") {
       await expect(tip).toBeVisible();
@@ -247,6 +267,11 @@ test("motion starts only after the player selects Enable tilt", async ({
   await freezeClock(page);
   await page.setViewportSize(landscape(page));
   await page.addInitScript(() => {
+    // Run this motion-permission case with a mobile profile on desktop engines too.
+    if (!navigator.maxTouchPoints) {
+      Object.defineProperty(navigator, "userAgent", { value: "Android" });
+      Object.defineProperty(navigator, "maxTouchPoints", { value: 5 });
+    }
     let calls = 0;
     let inGesture = false;
     window.addEventListener(

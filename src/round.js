@@ -21,7 +21,13 @@ const spots = [
   [6.54, 2.54, -8.42],
   [-6.6, -2.31, -8.28],
 ];
-const exposure = 4;
+// A Golden Nun still retreats. Allow time for single-point headshots and
+// the reloads they require, including at the 18-point health cap.
+function exposure(nun) {
+  if (!nun.golden) return 4;
+  const extra = nun.maxHits - 1;
+  return 4 + 0.29 * extra + Math.floor(extra / 6) * reloadSeconds;
+}
 const reach = 0.87;
 const epsilon = 1e-9;
 
@@ -35,8 +41,14 @@ export function zombieGap(rate, random) {
   return Math.floor(mean) + offset + (fraction && random() < fraction ? 1 : 0);
 }
 
-function appearance(random, previous, stage = 0) {
-  const look = looks[Math.floor(random() * looks.length)];
+function appearance(random, previous, stage = 0, allowGold = false) {
+  // Split off 5% of the uniform look roll only after a full circuit.
+  const chance = allowGold && stage >= route.length ? 0.05 : 0;
+  const roll = random();
+  const golden = roll < chance;
+  const look = golden
+    ? "Golden"
+    : looks[Math.floor(((roll - chance) / (1 - chance)) * looks.length)];
   const entry = previous ? 0.85 : 0;
   const rate = Math.min(50, 10 + 5 * stage);
   let untilZombie;
@@ -48,10 +60,12 @@ function appearance(random, previous, stage = 0) {
       ((previous.untilZombie - 1) * previous.rate) / rate,
     );
   }
+  // If a zombie was due, keep it due for the next non-gold appearance.
+  if (golden && untilZombie === 0) untilZombie = 1;
   const zombie = untilZombie === 0;
   const extra = Math.min(8, stage);
-  const base = zombie ? 2 + Math.floor(random() * 9) : 1;
-  const maxHits = zombie ? base + extra : 1;
+  const base = zombie || golden ? 2 + Math.floor(random() * 9) : 1;
+  const maxHits = zombie || golden ? base + extra : 1;
   // Compare the same base roll across stages. Reserve time for reloads
   // without slowing the charge when an extra hit crosses a magazine boundary.
   const pace = 0.72 + 0.28 * (6 / 7) ** stage;
@@ -62,6 +76,7 @@ function appearance(random, previous, stage = 0) {
   return {
     look,
     zombie,
+    golden,
     rate,
     weave: zombie ? 0.72 + 0.06 * extra : 0,
     maxHits,
@@ -72,9 +87,9 @@ function appearance(random, previous, stage = 0) {
   };
 }
 
-export function killPoints(seconds, headshot) {
+export function killPoints(seconds, headshot, golden = false) {
   const base = Math.round(100 / (1 + Math.round(seconds * 1e6) / 2e6));
-  return headshot ? base * 2 : base;
+  return base * (golden ? 4 : headshot ? 2 : 1);
 }
 
 function headshotDamage(roll) {
@@ -83,15 +98,19 @@ function headshotDamage(roll) {
   return 4;
 }
 
+export function canHit(s) {
+  return !!s.hearts && !s.paused && pose(s).visible;
+}
+
 export function hit(s, headshot = false, random = Math.random) {
-  if (!s.hearts || s.paused || s.travel || s.fall || !pose(s).visible) return 0;
-  const damage = headshot ? headshotDamage(random()) : 1;
+  if (!canHit(s) || (s.nun.golden && !headshot)) return 0;
+  const damage = headshot && !s.nun.golden ? headshotDamage(random()) : 1;
   s.nun.remaining = Math.max(0, s.nun.remaining - damage);
   if (s.nun.remaining > 0) {
     s.flinch = 0.22;
     return 0;
   }
-  const points = killPoints(s.age, headshot);
+  const points = killPoints(s.age, headshot, s.nun.golden);
   s.score += points;
   s.fall = 0.001;
   s.fatalHeadshot = headshot;
@@ -99,8 +118,9 @@ export function hit(s, headshot = false, random = Math.random) {
   return points;
 }
 
-export function round(random = Math.random) {
+export function round(random = Math.random, allowGold = true) {
   return {
+    allowGold,
     hearts: 3,
     score: 0,
     stage: 0,
@@ -108,6 +128,7 @@ export function round(random = Math.random) {
     sceneElapsed: 0,
     travel: null,
     ammo: 6,
+    misses: 0,
     reload: 0,
     running: false,
     paused: false,
@@ -125,7 +146,7 @@ export function round(random = Math.random) {
 function next(s, random) {
   s.spot =
     (s.spot + 1 + Math.floor(random() * (spots.length - 1))) % spots.length;
-  s.nun = appearance(random, s.nun, s.stage);
+  s.nun = appearance(random, s.nun, s.stage, s.allowGold);
   s.flinch = s.age = s.fall = s.recovery = 0;
   s.fatalHeadshot = false;
 }
@@ -138,14 +159,17 @@ function startWalk(s) {
 // is gone once she retreats, before the gap that precedes the next spawn.
 function timeToExit(s) {
   if (s.fall || s.recovery) return 0;
-  return s.nun.entry + (s.nun.zombie ? s.nun.charge : exposure) - s.age;
+  return s.nun.entry + (s.nun.zombie ? s.nun.charge : exposure(s.nun)) - s.age;
 }
 
 export function step(s, dt, random = Math.random) {
   if (!s.running || s.paused || !s.hearts) return;
   if (s.reload > 0) {
     s.reload = s.reload <= dt + epsilon ? 0 : s.reload - dt;
-    if (!s.reload) s.ammo = 6;
+    if (!s.reload) {
+      s.ammo = 6;
+      s.misses = 0;
+    }
   }
   s.flinch = Math.max(0, s.flinch - dt);
   // Carry the unused part of a frame across both boundaries. The tolerance
@@ -198,7 +222,7 @@ function advanceNun(s, dt, random, leaving) {
       s.recovery = 0.85;
       if (!s.hearts) s.running = false;
     }
-  } else if (!leaving && exposed + epsilon >= exposure + 0.88) {
+  } else if (!leaving && exposed + epsilon >= exposure(s.nun) + 0.88) {
     next(s, random);
   }
 }
@@ -210,14 +234,14 @@ function smooth(t) {
 
 export function pose(s) {
   const [start, end, z] = spots[s.spot];
-  const { entry, zombie, charge } = s.nun;
+  const { entry, zombie, golden, charge } = s.nun;
   const exposed = s.age - entry;
   const u = Math.max(
     0,
     Math.min(
       1,
       entry ? s.age / entry : 1,
-      zombie ? 1 : (exposure - exposed) / 0.78,
+      zombie ? 1 : (exposure(s.nun) - exposed) / 0.78,
     ),
   );
   // Rise behind the cover before moving sideways.
@@ -225,7 +249,8 @@ export function pose(s) {
   const mix = smooth(lateral);
   const rise = Math.min(1, u * 1.4);
   // Zombies clear the outer graves, then accelerate down the open path.
-  const lane = zombie ? Math.max(-1.32, Math.min(1.32, end)) : end;
+  const limit = golden ? 0.84 : zombie ? 1.32 : Infinity;
+  const lane = Math.max(-limit, Math.min(limit, end));
   const progress = zombie ? Math.max(0, Math.min(1, exposed / charge)) : 0;
   const travel = progress * (0.72 + 0.28 * progress);
   const straight = (start + (lane - start) * mix) * (1 - travel);
@@ -233,8 +258,14 @@ export function pose(s) {
   // Both paths stay inside the open lane, including on the tightest turns.
   const blend =
     0.65 * smooth((progress - 0.15) / 0.24) * smooth((1 - progress) / 0.3);
-  const phase = (exposed - 0.24 * charge) * 3.2;
-  const swing = -Math.sign(lane) * s.nun.weave * blend;
+  // Golden Nuns sidestep only after leaving cover, without charging.
+  const phase = golden ? 2.15 * exposed : (exposed - 0.24 * charge) * 3.2;
+  const sway = golden
+    ? 0.46 *
+      smooth(exposed / 0.6) *
+      smooth((exposure(s.nun) - exposed - 0.78) / 0.6)
+    : s.nun.weave * blend;
+  const swing = -Math.sign(lane) * sway;
   const run = Math.min(1, progress * 10);
   const gait = Math.sin(exposed * 12);
   const bounce = 0.035 * Math.abs(gait) * run;

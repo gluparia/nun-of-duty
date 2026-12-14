@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Raycaster, Vector3 } from "three";
+import { goldenNun } from "../src/golden.js";
 import { habit, animateHabit } from "../src/habit.js";
 
 test("a costume builds a full-depth character with normalized joint weights", () => {
@@ -58,4 +59,44 @@ test("a costume builds a full-depth character with normalized joint weights", ()
   mesh.geometry.dispose();
   mesh.skeleton.dispose();
   mesh.material.dispose();
+});
+
+test("the translucent Golden Nun keeps face and body contacts on the moving surface", () => {
+  const model = goldenNun(null);
+  const { mesh, rig } = model;
+  assert.ok(mesh.isSkinnedMesh && mesh.material.transparent);
+  assert.ok(mesh.material.roughness > 0.8);
+  const alpha = mesh.geometry.attributes.color;
+  assert.equal(alpha.itemSize, 4);
+  let min = 1,
+    max = 0;
+  for (let i = 0; i < alpha.count; i++) {
+    min = Math.min(min, alpha.getW(i));
+    max = Math.max(max, alpha.getW(i));
+  }
+  assert.ok(min > 0 && min < max && max < 1);
+  for (const t of [0, 1, 2, 3]) {
+    animateHabit(model, t, { stride: 0 }, 0.12, false);
+    mesh.updateMatrixWorld(true);
+    const from = new Vector3(0, 1.65, 5);
+    for (const [bone, expected] of [
+      [rig.neck, true],
+      [rig.spine, false],
+    ]) {
+      const to = bone.localToWorld(
+        new Vector3(0, expected ? 0.22 : 0.12, 0.05),
+      );
+      const [contact] = new Raycaster(
+        from,
+        to.sub(from).normalize(),
+      ).intersectObject(mesh, false);
+      assert.ok(contact);
+      assert.equal(model.isHead(contact), expected);
+    }
+  }
+  mesh.traverse((o) => {
+    o.material?.dispose();
+    o.geometry?.dispose();
+  });
+  mesh.skeleton.dispose();
 });

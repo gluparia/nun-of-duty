@@ -1,6 +1,6 @@
 // Shared by the game and the score service. Only simulation rolls use this
 // stream. Drawing, audio and particles cannot change the next appearance.
-import { round, step, hit, reloadSeconds } from "./round.js";
+import { round, step, canHit, hit, reloadSeconds } from "./round.js";
 
 export const boundary = 0,
   miss = 1,
@@ -8,15 +8,16 @@ export const boundary = 0,
   head = 3,
   refill = 4;
 export const batchSize = 512;
+const jamChance = 0.2;
 
-export function simulation(seed, state) {
+export function simulation(seed, state, currentRules = true) {
   function random() {
     seed ^= seed << 13;
     seed ^= seed >>> 17;
     seed ^= seed << 5;
     return (seed >>> 0) / 4294967296;
   }
-  const s = state ?? round(random);
+  const s = state ?? round(random, currentRules);
   function advance(ms) {
     const { nun, hearts, travel } = s;
     step(s, ms / 1000, random);
@@ -31,11 +32,16 @@ export function simulation(seed, state) {
     }
     if (type !== miss && type !== body && type !== head) return false;
     if (type !== miss) {
-      const before = s.nun.remaining;
+      // A blocked body hit is still a valid contact and consumes one shot.
+      if (!canHit(s)) return false;
       hit(s, type === head, random);
-      if (before === s.nun.remaining) return false;
     }
     if (!--s.ammo) s.reload = reloadSeconds;
+    // Each miss after the first gets a new roll until the next reload.
+    if (type === miss && currentRules) {
+      s.misses++;
+      if (s.misses > 1 && random() < jamChance) s.reload = 2 * reloadSeconds;
+    }
     return true;
   }
   return {

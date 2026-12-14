@@ -72,7 +72,10 @@ test("PC aiming, shortcuts, pause, mouse release and drag fallback", async ({
   if (captured && !process.env.TEST_URL)
     await expect(page.locator("#bonus")).toHaveText("Headshot ×2");
   await page.keyboard.press("r");
-  await page.clock.fastForward(1000);
+  await page.clock.fastForward(500);
+  await expect(page.locator("#reload")).toHaveClass(/loading/);
+  await page.clock.fastForward(500);
+  await expect(page.locator("#reload")).not.toHaveClass(/loading/);
   await expect(used).toHaveCount(0);
   await page.keyboard.press("m");
   await expect(page.locator("#sound")).toHaveAttribute("aria-pressed", "false");

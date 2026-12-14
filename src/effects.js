@@ -87,6 +87,49 @@ function impact(critical) {
   return finish(critical ? 0.68 : 0.59);
 }
 
+function goldImpact(fatal) {
+  const { burst, ring, finish } = clip(fatal ? 1.65 : 0.57, 483);
+  burst(0, 0.009, 980, 14700, 3.6);
+  burst(0.003, 0.024, 307, 3650, 2.2);
+  for (const [pitch, strength] of [
+    [510, 0.67],
+    [1198, 0.51],
+    [2110, 0.33],
+    [3885, 0.21],
+    [6407, 0.12],
+  ])
+    ring(0, 0.076, pitch, strength, 16);
+  if (fatal) {
+    burst(0.015, 0.17, 490, 8950, 0.72, 0.034);
+    for (const [i, pitch] of [659, 988, 1318, 1661, 1976, 2637].entries()) {
+      ring(0.018 + i * 0.039, 0.31, pitch, 0.29);
+      ring(0.018 + i * 0.039, 0.23, pitch * 2.002, 0.085);
+    }
+  }
+  return finish(0.66);
+}
+
+function jam() {
+  const { burst, ring, finish } = clip(0.51, 747);
+  // A short scrape stops abruptly, followed by two dry, uneven clicks.
+  burst(0, 0.018, 880, 11400, 1.35, 0.006);
+  burst(0.031, 0.008, 180, 5100, 3.8);
+  ring(0.031, 0.016, 275, 0.85, 128);
+  ring(0.032, 0.028, 1280, 0.4, 47);
+  for (const [at, strength] of [
+    [0.148, 1],
+    [0.307, 0.76],
+  ]) {
+    burst(at, 0.003, 1400, 15200, 3.7 * strength, 0.00006);
+    burst(at + 0.002, 0.011, 230, 3400, 2.8 * strength);
+    ring(at, 0.009, 534, 0.86 * strength, 86);
+    ring(at, 0.016, 1980, 0.53 * strength);
+    ring(at + 0.003, 0.022, 3215, 0.23 * strength);
+    burst(at + 0.018, 0.005, 675, 8500, 1.2 * strength);
+  }
+  return finish(0.78);
+}
+
 function metal(name) {
   const { burst, ring, finish } = clip(0.26, 338);
   function clack(at, pitch, strength) {
@@ -121,6 +164,9 @@ export function makeEffects() {
     shot: shot(),
     impact: impact(false),
     critical: impact(true),
+    jam: jam(),
+    clang: goldImpact(false),
+    radiance: goldImpact(true),
     release: metal("release"),
     brass: metal("brass"),
     latch: metal("latch"),

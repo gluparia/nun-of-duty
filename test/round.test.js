@@ -69,7 +69,7 @@ test("an unhit target retreats and another appears", () => {
 test("the six visual reload steps freeze on pause and the ammo becomes usable at the end", () => {
   const state = { ...round(), running: true, ammo: 0, reload: reloadSeconds };
   const counts = new Set();
-  for (let i = 0; i < 94; i++) {
+  for (let i = 0; i < 100; i++) {
     const frame = reloadFrame(state.reload);
     counts.add(frame.fill);
     assert.equal(state.ammo, 0);
@@ -77,19 +77,18 @@ test("the six visual reload steps freeze on pause and the ammo becomes usable at
     step(state, 2);
     assert.deepEqual(reloadFrame(state.reload), frame);
     state.paused = false;
-    step(state, 0.01);
+    step(state, reloadSeconds / 100);
   }
   assert.deepEqual([...counts], [0, 1, 2, 3, 4, 5, 6]);
-  step(state, 0.02);
   assert.equal(state.ammo, 6);
   assert.equal(reloadFrame(state.reload).lift, 0);
 });
 
-test("reload only refills when finished", () => {
-  const state = { ...round(), running: true, ammo: 0, reload: 0.95 };
-  step(state, 0.5);
+test("a normal reload only refills after 0.95 seconds", () => {
+  const state = { ...round(), running: true, ammo: 0, reload: reloadSeconds };
+  step(state, 0.949);
   assert.equal(state.ammo, 0);
-  step(state, 0.5);
+  step(state, 0.001);
   assert.equal(state.ammo, 6);
   assert.equal(state.reload, 0);
 });
@@ -225,15 +224,15 @@ test("a tough zombie survives a reload, scores once, then rerolls on respawn", (
     assert.equal(state.nun.remaining, 9 - i);
     if (i === 5) {
       state.ammo = 0;
-      state.reload = 0.95;
-      step(state, 1);
+      state.reload = reloadSeconds;
+      step(state, reloadSeconds);
     }
     step(state, 0.4);
   }
   assert.equal(state.ammo, 6);
   hit(state);
   hit(state);
-  assert.equal(state.score, killPoints(4.6, false));
+  assert.equal(state.score, killPoints(3.6 + reloadSeconds, false));
   assert.equal(state.nun.remaining, 0);
   step(state, 1.2, rolls(0, 0.87, 0.95));
   assert.equal(state.nun.look, looks[8]);

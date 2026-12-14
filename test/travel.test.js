@@ -6,6 +6,7 @@ import {
   pose,
   hit,
   route,
+  reloadSeconds,
   sceneSeconds,
   travelSeconds,
 } from "../src/round.js";
@@ -173,7 +174,7 @@ test("a pending spawn waits for arrival, and fractional frames carry over", () =
 });
 
 test("the scene and walk pause separately, reload in transit and reset on restart", () => {
-  const s = { ...round(random), running: true, ammo: 0, reload: 0.95 };
+  const s = { ...round(random), running: true, ammo: 0, reload: reloadSeconds };
   s.paused = true;
   step(s, 99);
   assert.equal(s.sceneElapsed, 0);

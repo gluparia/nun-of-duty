@@ -402,10 +402,18 @@ test("motion starts only after the player selects Enable tilt", async ({
         ];
       });
     const before = await geometry();
-    // Actual taps, without a debounce or clock advances between shots.
-    for (let i = 0; i < 4; i++)
+    // The target is down. This seed jams on the fourth miss.
+    await page.touchscreen.tap(position.x, position.y);
+    await expect(page.locator("#ammo .empty")).toHaveCount(3);
+    await page.touchscreen.tap(position.x, position.y);
+    await expect(page.locator("#reload")).not.toHaveClass(/loading/);
+    await expect(page.locator("#ammo .empty")).toHaveCount(4);
+    // Rapid taps must not move the viewport.
+    for (let i = 0; i < 2; i++)
       await page.touchscreen.tap(position.x, position.y);
     await expect(page.locator("#ammo .empty")).toHaveCount(6);
+    await expect(page.locator("#reload")).toHaveClass(/loading/);
+    await expect(page.locator("#notice")).toHaveText("Jammed");
     await page.clock.fastForward(350);
     expect(await geometry()).toEqual(before);
     expect(

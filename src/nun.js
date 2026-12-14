@@ -2,6 +2,7 @@ import * as T from "three";
 import { roster } from "./roster.js";
 import { glow } from "./model.js";
 import { habit, animateHabit, alphaCutoff } from "./habit.js";
+import { goldenNun } from "./golden.js";
 
 const urls = import.meta.glob("./cast/*.webp", {
   eager: true,
@@ -30,6 +31,12 @@ export async function loadCast() {
   const sheets = new Map();
   await Promise.all(
     Object.entries(urls).map(async ([path, url]) => {
+      if (path === "./cast/golden.webp") {
+        const map = await new T.TextureLoader().loadAsync(url);
+        map.colorSpace = T.SRGBColorSpace;
+        sheets.set(path, { map });
+        return;
+      }
       sheets.set(path, await loadSheet(url));
     }),
   );
@@ -44,14 +51,19 @@ export async function loadCast() {
   const models = new Map();
   let active;
 
-  function select({ look, zombie }) {
+  function select({ look, zombie, golden }) {
     const key = look + (zombie ? ":zombie" : "");
     if (active) active.mesh.visible = false;
     if (!models.has(key)) {
-      const { normal, zombie: undead, eyes } = roster[look];
-      const frame = zombie ? undead : normal;
-      const sheet = sheets.get("./cast/" + frame[0] + ".webp");
-      const entry = habit(sheet, frame, zombie ? eyes : null, look);
+      let entry;
+      if (golden) {
+        entry = goldenNun(sheets.get("./cast/golden.webp").map);
+      } else {
+        const { normal, zombie: undead, eyes } = roster[look];
+        const frame = zombie ? undead : normal;
+        const sheet = sheets.get("./cast/" + frame[0] + ".webp");
+        entry = habit(sheet, frame, zombie ? eyes : null, look);
+      }
       for (const socket of entry.sockets)
         glow(entry.rig.neck, ...socket, 0.146, "#ff1708", 1);
       actor.add(entry.mesh);
@@ -91,6 +103,18 @@ export async function loadCast() {
     candle.intensity =
       2.5 + 0.47 * Math.sin(clock * 7.4) + 0.26 * Math.sin(clock * 17.2);
     animateHabit(active, clock, pos, flinch, zombie);
+    if (active.golden) {
+      const { rig, mesh } = active;
+      // A soft step into each turn, with the trailing hem close to the ground.
+      const step = pos.turn * Math.sin(clock * 8);
+      rig.skirtLeft.rotation.x += step * 0.2;
+      rig.skirtRight.rotation.x -= step * 0.2;
+      rig.left.rotation.x -= step * 0.22;
+      rig.right.rotation.x += step * 0.22;
+      rig.veil.rotation.x *= 0.35;
+      rig.veil.rotation.z *= 0.46;
+      mesh.material.emissive.setRGB(flinch * 1.3, flinch * 0.7, flinch * 0.12);
+    }
   }
   return {
     lights: [keyLight, rim, fill, candle],

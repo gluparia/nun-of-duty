@@ -4,7 +4,9 @@
 
 Survive the moonlit churchyard with three hearts and no time limit. Play starts when you aim or fire. Ordinary nuns retreat if you miss them. Red-eyed zombies charge toward you. Every zombie that reaches you takes one heart, and the run ends when you lose the last one.
 
-Each appearance randomly selects one of the ten characters in the [roster](src/roster.js). Any look can become a zombie. Ordinary nuns take one hit. Zombies show their remaining and maximum hit points above their heads. The six-shot magazine reloads automatically when empty, and reloading preserves damage.
+Each ordinary nun or zombie randomly uses one of the ten characters in the [roster](src/roster.js). Any look can become a zombie. Ordinary nuns take one hit. Zombies show their remaining and maximum hit points above their heads. The game reloads automatically when the six-shot magazine is empty. A normal reload takes 0.95 seconds.
+
+The first miss after each reload is safe. The second miss and each later miss have an independent 20% chance of causing a jam. Hits never cause a jam or reset the miss count. A jam has its own sound and lasts 0.95 seconds. The normal reload then starts, for a total delay of 1.90 seconds. All reloads reset the miss count and preserve damage.
 
 The interface uses the first English or Italian entry in the browser’s language preferences when the page loads. It defaults to English. The title and the 30 spoken Latin lines stay the same in both languages.
 
@@ -30,6 +32,12 @@ Zombies start at 10% of appearances. The first zombie appears at a random positi
 
 Zombies start at 2–10 hit points. Each of the first eight walks adds one hit point to the range and widens the zigzag. On the first return to the cemetery they have 7–15 hit points. The maximum range is 10–18. Each scene shortens the run time for the same base roll. The first reduction is 4%. Later reductions gradually decrease as the time approaches 72% of the original. The base roll includes a reload allowance for targets above six hits. The visible model, its shadow and the hit test use the same position.
 
+## Golden Nun
+
+On the first return to the cemetery, the Golden Nun becomes available. Each appearance from then on has a 5% chance of being golden. If a zombie was due, it waits for the next non-gold appearance. The Golden Nun moves from side to side. She retreats without taking a heart. Her health uses the zombie range for the current stage. She stays in view longer to allow for the extra hits and reloads.
+
+A body hit makes a metallic sound and uses ammunition. It causes no damage and does not count as a miss. Each headshot removes exactly one hit point. The last one earns four times the rounded time-based score, with no additional headshot multiplier. She disappears in a flash of gold without blood or a fallen body.
+
 ## High scores
 
 After a game, enter a public name of up to 18 characters and tap **Save**. You can play again without submitting. Open **High scores** from the pause menu to check the board. The board shows five scores per page. Each row includes the local date of submission beside the score. It opens at your rank when you qualify. The browser remembers the last submitted name in session storage for the current tab, including page reloads. If storage is unavailable, the name lasts until the page closes or reloads.
@@ -50,7 +58,7 @@ The filters share one top 50 and the same name replacement rule. The game record
 
 The score service issues a signed game ID, start time and random seed at the start of each game. If the service is unavailable, you can play without saving a score. Start a new game after reconnecting.
 
-The browser records shots, reloads and changes in the game state in memory. It sends these events only when you save. The service uses the same game rules to reproduce appearances, damage, ammunition, movement between locations and the loss of all three hearts. It checks the elapsed time against its clock and calculates the points again. It rejects an incorrect total or an incomplete game. Pauses and time spent on menus earn no extra points.
+The browser records shots, reloads and changes in the game state in memory. It sends these events only when you save. The service uses the same game rules and random seed to reproduce jam decisions, reload times, appearances, damage, ammunition, movement between locations and the loss of all three hearts. Signed sessions from before the change keep their original reload and appearance rules. It checks the elapsed time against its clock and calculates the points again. It rejects an incorrect total or an incomplete game. Pauses and time spent on menus earn no extra points.
 
 Each request carries up to 512 events. For longer games, the service signs the intermediate state and returns it to the browser. Only the final request needs leaderboard storage. A retry cannot extend a score’s lifetime or restore a replaced entry. The server keeps a used game ID until its ticket expires, 30 days after issue. It does not store the event log.
 
@@ -58,13 +66,13 @@ The board has no player accounts. Verification checks that the reported hits are
 
 ## Scoring
 
-Each kill earns up to 100 points. The value drops quickly at first, then more slowly. A kill after one second earns 67 points, after two seconds 50, and after four seconds 33. The game rounds `100 / (1 + seconds / 2)` to the nearest integer. Each appearance starts its own count, including the move out of cover. The first character waits for your first input. Pausing freezes the action and the score calculation.
+The base value of a kill is up to 100 points. The value drops quickly at first, then more slowly. A kill after one second earns 67 points, after two seconds 50, and after four seconds 33. The game rounds `100 / (1 + seconds / 2)` to the nearest integer. Each appearance starts its own count, including the move out of cover. The first character waits for your first input. Pausing freezes the action and the score calculation.
 
 A hit sprays red blood from an ordinary nun or green blood from a zombie. A fatal headshot produces a wider burst and leaves a textured neck wound with exposed bone. A zombie that survives a headshot keeps its head.
 
 The knees bend, then the body falls to one side or onto its back. After the body settles, small drops of blood spray from the wound for one second. The next nun can appear while the body is still on the ground. A fallen nun cannot take a hit or earn more points.
 
-The crosshair turns red over the body and gold over the head. Body hits deal one damage. Each headshot independently rolls 2 damage (60%), 3 damage (30%) or 4 damage (10%). A finishing headshot always doubles the rounded kill score, whatever the damage roll. Earlier headshots show their damage and earn no points.
+The crosshair turns red over the body and gold over the head. For ordinary nuns and zombies, each body hit deals one damage. Each headshot independently rolls 2 damage (60%), 3 damage (30%) or 4 damage (10%). For these two types, a finishing headshot doubles the rounded kill score, whatever the damage roll. Earlier headshots show their damage and earn no points.
 
 ## Controls
 
@@ -125,9 +133,9 @@ The round tracks the route index and elapsed time of each 4.4-second walk. The c
 
 The remaining locations connect through hinged doors. As a door swings open, the renderer uses a stencil to draw the destination through the opening from the same viewpoint. Only the approach to an open door requires two views. The game prepares the next location near the end of the stage and switches to its cover geometry on arrival. The exterior stays in memory for quick restarts. Other locations release their meshes and textures on departure.
 
-The game synthesizes six short audio clips once at startup and reuses them with slight pitch variation. Shots have a sharp attack and delayed reflections. Impacts and headshots have distinct sounds. A soft limiter handles overlapping effects. The reload animation and metallic clicks follow the round clock so they pause together, and skipped frames never trigger a burst of queued clicks.
+The game synthesizes nine short audio clips once at startup and reuses them with slight pitch variation. Shots have a sharp attack and delayed reflections. Impacts and headshots have distinct sounds. A soft limiter handles overlapping effects. The reload animation and metallic clicks follow the round clock so they pause together, and skipped frames never trigger a burst of queued clicks.
 
-Each hit triggers one of 30 spoken Latin curses, including hits that a zombie survives. The list includes “Christus canis!”, “Deus canis!”, “Christus asinus!”, “Christus spurcus!” and “Maria scrofa!”. The game picks a different line from the last one, fades out any previous voice and respects mute, pause and app switching.
+Each hit on an ordinary nun or zombie triggers one of 30 spoken Latin curses, including hits that a zombie survives. The list includes “Christus canis!”, “Deus canis!”, “Christus asinus!”, “Christus spurcus!” and “Maria scrofa!”. The game picks a different line from the last one, fades out any previous voice and respects mute, pause and app switching.
 
 [The cue sheet](src/voices.js) indexes [one local audio file](src/cast/curses.mp3) decoded in parallel with game startup. The voices are AI-generated with [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign). The recordings use Italian pronunciation with stress marks for Ecclesiastical Latin. Silence trimming and volume adjustments keep the voices clear without additional pitch effects or room noise. The game needs no speech service or installed device voices.
 
@@ -135,7 +143,9 @@ WebKit can keep an audio context marked as running even after a phone stops rout
 
 Zombies emerge from cover and accelerate down the open path. Their progress drives the forward lean, stride, bouncing steps and flowing veil. On contact, the zombie disappears during a short recovery period to prevent repeated damage. A killing hit stops the approach immediately. The game checks the impact's texture coordinates on the moving mesh against the head region for that character, excluding the separate trailing veil.
 
-The [cast artwork](src/cast) includes the Baker, Elder, Grin, Charmer, Mother Superior, Soloist, Before Coffee, Librarian, Boxer and Gardener. Both versions of the Charmer use the revised velvet dress in `charmer.webp`. Each character uses a skinned 3D mesh. Cross-sections derived from the costume silhouette form the head, torso and robe, with a separate trailing veil and shoes. Eight bones animate the spine, neck, shoulders, hips, skirt and veil. The portraits supply the surface detail on the front, including hands and props. The sides transition to dark fabric. This keeps the cast small enough for mobile and favors a front-facing view. Meshes are built on first use and cached. A hit must land on an opaque part of the active character and clear the cover geometry in the yard. The renderer adjusts resolution to frame rate, preserving detail at normal screen densities within the overall pixel budget.
+The [Golden Nun](src/golden.js) has her own skinned mesh and [costume](src/cast/golden.webp). The material softens highlights for a matte gold finish. The face is more opaque than the gown, and the veil lets more scenery through. A depth pass adds one draw call to prevent overlapping layers from accumulating opacity. Hits use the nearest animated surface and exclude the halo.
+
+The [cast artwork](src/cast) includes the Baker, Elder, Grin, Charmer, Mother Superior, Soloist, Before Coffee, Librarian, Boxer and Gardener. Both versions of the Charmer use the revised velvet dress in `charmer.webp`. Each character uses a skinned 3D mesh. Cross-sections derived from the costume silhouette form the head, torso and robe, with a separate trailing veil and shoes. Eight bones animate the spine, neck, shoulders, hips, skirt and veil. The portraits supply the surface detail on the front, including hands and props. The sides transition to dark fabric. This keeps the cast small enough for mobile and favors a front-facing view. Meshes are built on first use and cached. A hit on an ordinary nun or zombie must land on an opaque part of the active character and clear the cover geometry in the yard. The renderer adjusts resolution to frame rate, preserving detail at normal screen densities within the overall pixel budget.
 
 ## Verification
 

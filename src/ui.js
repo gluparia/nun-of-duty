@@ -14,6 +14,7 @@ export const labels = {
     sound: "Toggle sound",
     pause: "Pause",
     reload: "Reload",
+    jammed: "Jammed",
     rotate: "Turn to landscape",
     rotateHelp: "Rotate your device or widen the window to play.",
     paused: "Paused",
@@ -45,10 +46,12 @@ export const labels = {
     empty: "No scores yet.",
     back: "Back",
     rules:
-      "Stop zombies before they take a heart. Faster kills earn more. Headshots deal 2–4 damage and double kill points.",
+      "Stop zombies to keep your hearts. Faster kills earn more. Headshots deal 2–4 damage and score ×2. Golden Nuns take 1 per headshot and score ×4.",
     controls:
       "Drag or tilt to aim. Tap or press Space to fire. Tap the cylinder or press R to reload.",
     headshot: "Headshot ×2",
+    goldKill: "Golden Nun ×4",
+    goldHint: "Aim for the head",
     damage: (amount) => "Headshot · " + amount + " damage",
     aim: "Move your phone to aim",
     howTo: "How to play",
@@ -93,6 +96,7 @@ export const labels = {
     sound: "Attiva o disattiva l’audio",
     pause: "Pausa",
     reload: "Ricarica",
+    jammed: "Arma inceppata",
     rotate: "Ruota in orizzontale",
     rotateHelp: "Ruota il dispositivo o allarga la finestra per giocare.",
     paused: "In pausa",
@@ -124,11 +128,14 @@ export const labels = {
     empty: "Nessun punteggio.",
     back: "Indietro",
     rules:
-      "Ferma le suore zombie prima che ti tolgano un cuore. Più sei veloce, più punti ottieni. Un colpo alla testa infligge 2–4 danni e raddoppia i punti dell’uccisione.",
+      "Ferma le zombie per salvare i cuori. Più sei veloce, più punti ottieni. I colpi alla testa infliggono 2–4 danni (punti ×2) o 1 danno alle suore d’oro (punti ×4).",
     controls:
       "Trascina o inclina per mirare. Tocca o premi Spazio per sparare. Tocca il tamburo o premi R per ricaricare.",
     headshot: "Colpo alla testa ×2",
-    damage: (amount) => "Colpo alla testa · " + amount + " danni",
+    goldKill: "Suora d’oro ×4",
+    goldHint: "Mira alla testa",
+    damage: (amount) =>
+      "Colpo alla testa · " + amount + (amount === 1 ? " danno" : " danni"),
     aim: "Muovi il telefono per mirare",
     howTo: "Come si gioca",
     tiltHelp:

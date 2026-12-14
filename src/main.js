@@ -15,8 +15,9 @@ import * as T from "three";
 import { journey, releaseTree } from "./journey";
 import { shadow } from "./yard";
 import { createBlood } from "./blood.js";
+import { createRadiance } from "./radiance.js";
 import { createFalls } from "./fall.js";
-import { pose } from "./round";
+import { pose, reloadSeconds } from "./round";
 import { record, body, head, miss, refill } from "./replay.js";
 import { soft, rand } from "./model";
 const $ = (id) => document.getElementById(id);
@@ -50,7 +51,8 @@ camera.rotation.order = "YXZ";
 const shade = shadow(players);
 const blood = createBlood(soft);
 const falls = createFalls(shadow, blood);
-players.add(blood.group, falls.group);
+const gold = createRadiance();
+players.add(blood.group, falls.group, gold.group);
 const { actor } = cast;
 cast.select(s.nun);
 players.add(actor, ...cast.lights);
@@ -134,7 +136,11 @@ function reload() {
 function reward(points, headshot, damage) {
   const el = $("reward");
   for (const animation of el.getAnimations()) animation.cancel();
-  $("bonus").textContent = headshot ? ui.headshot : "";
+  $("bonus").textContent = s.nun.golden
+    ? ui.goldKill
+    : headshot
+      ? ui.headshot
+      : "";
   $("earned").textContent = points ? "+" + points : "";
   // Keep nonlethal feedback below the reticle, clear of the health counter.
   if (!points) $("bonus").textContent = ui.damage(damage);
@@ -161,19 +167,32 @@ function shoot() {
   const before = s.nun.remaining,
     previousScore = s.score;
   if (!game.act(!contact ? miss : contact.headshot ? head : body)) return;
+  if (s.reload > reloadSeconds) message(ui.jammed, reloadSeconds * 1000);
   kick = 0.038;
   $("reticle").firstElementChild.animate([{ scale: 1.22 }, { scale: 1 }], 180);
   play("shot");
   // Use exactly the result displayed by the most recently rendered frame.
   if (contact) {
     const points = s.score - previousScore;
-    if (before > s.nun.remaining)
+    if (s.nun.golden) {
+      gold.start(points ? actor.position : contact.point, !!points);
+      play(points ? "radiance" : "clang", 0.075);
+      if (!contact.headshot) message(ui.goldHint, 850);
+    } else {
       blood.spray(contact.point, s.nun.zombie, s.fatalHeadshot);
-    play(contact.headshot ? "critical" : "impact", 0.075);
+      play(contact.headshot ? "critical" : "impact", 0.075);
+    }
     if (points || contact.headshot)
       reward(points, contact.headshot, before - s.nun.remaining);
     if (points) {
-      falls.start(cast.current, actor, contact, s.nun.zombie, s.fatalHeadshot);
+      if (!s.nun.golden)
+        falls.start(
+          cast.current,
+          actor,
+          contact,
+          s.nun.zombie,
+          s.fatalHeadshot,
+        );
       contact = null;
     }
   }
@@ -224,6 +243,7 @@ $("restart").onclick = async () => {
   if (!s.paused || controls.signal.aborted || portrait()) return;
   falls.clear();
   blood.clear();
+  gold.clear();
   places.restart();
   game = record(session);
   s = game.s;
@@ -350,6 +370,7 @@ function draw(dt) {
   if (place !== s.place) {
     falls.clear();
     blood.clear();
+    gold.clear();
     pitch = yaw = aimX = aimY = kick = 0;
     tracker.reset();
   }
@@ -361,6 +382,7 @@ function draw(dt) {
   } else if (loading) updateMagazine(s);
   falls.update(dt);
   blood.update(dt);
+  gold.update(dt);
   const pos = pose(s);
   cast.update(pos, clock, s.flinch, s.nun.zombie);
   shade.visible = pos.visible;
@@ -379,8 +401,12 @@ function draw(dt) {
   const health = $("health");
   const active = !s.travel && actor.visible && !s.fall;
   health.hidden =
-    !active || !s.nun.zombie || pos.y < -0.1 || Math.abs(screenX) > 1;
+    !active ||
+    !(s.nun.zombie || s.nun.golden) ||
+    pos.y < -0.1 ||
+    Math.abs(screenX) > 1;
   if (!health.hidden) {
+    health.classList.toggle("golden", s.nun.golden);
     health.style.left = "clamp(36px, " + (screenX + 1) * 50 + "%, 100% - 36px)";
     health.style.top = "max(88px, " + (1 - projected.y) * 50 + "%)";
     const label = s.nun.remaining + " / " + s.nun.maxHits;

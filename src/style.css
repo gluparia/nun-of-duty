@@ -265,6 +265,10 @@ i.empty {
   color: #ffda75;
   filter: drop-shadow(0 1px 2px black) drop-shadow(0 0 4px #ffac27);
 }
+#health.golden {
+  color: #ffe5a0;
+  border-bottom-color: #ffc645;
+}
 #health {
   position: fixed;
   transform: translate(-50%, -100%);

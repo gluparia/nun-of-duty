@@ -19,14 +19,19 @@ export function magazine(button, ammo, play) {
   const bullets = Array.from(ammo.children);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let previous = null;
+  let wasJammed = false;
 
   return (state) => {
-    const loading = state.reload > 0;
+    // Hold the existing count until the jam clears. The final 0.95 seconds
+    // use the same animation and sound cues as a normal reload.
+    const jammed = state.reload > reloadSeconds + 1e-9;
+    const loading = state.reload > 0 && !jammed;
     const frame = loading ? reloadFrame(state.reload) : null;
     const count = loading ? frame.fill : state.ammo;
+    if (jammed && !wasJammed) play("jam", 0.1);
     if (loading && !previous) play("release");
     if (loading && previous && count > previous.fill) play("brass");
-    button.classList.toggle("loading", loading);
+    button.classList.toggle("loading", state.reload > 0);
     if (loading && !reduced.matches) {
       const { lift, spin } = frame;
       const angle = spin * -60;
@@ -39,5 +44,6 @@ export function magazine(button, ammo, play) {
       bullets[i].classList.toggle("empty", i >= count);
     }
     previous = frame;
+    wasJammed = jammed;
   };
 }

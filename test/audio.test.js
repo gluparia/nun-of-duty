@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { gameAudio } from "../src/audio.js";
 import { makeEffects, sampleRate } from "../src/effects.js";
+import { magazine } from "../src/magazine.js";
+import { miss, record, refill } from "../src/replay.js";
 import { chooseLine, lines } from "../src/voices.js";
 
 function phone(voices) {
@@ -96,14 +98,23 @@ test("all 30 lines are reachable, without repeating the last shout", () => {
   }
 });
 
-test("body hits and headshots trigger speech, misses and reloads do not", async () => {
+test("ordinary impacts trigger speech, gold impacts, misses and reloads do not", async () => {
   const track = {};
   const { audio, sessions, visible } = phone(Promise.resolve(track));
   const shouts = () =>
     sessions.flatMap((s) =>
       s.sources.filter((source) => source.buffer === track),
     );
-  for (const name of ["shot", "release", "brass", "latch"]) audio.play(name);
+  for (const name of [
+    "shot",
+    "jam",
+    "clang",
+    "radiance",
+    "release",
+    "brass",
+    "latch",
+  ])
+    audio.play(name);
   await Promise.resolve();
   assert.equal(shouts().length, 0);
   audio.play("impact");
@@ -153,6 +164,52 @@ test("effect clips have distinct transients, bounded levels and silent tails", (
     assert.ok(Math.abs(samples.at(-1)) < 0.0001);
   }
   assert.notDeepEqual(clips.impact, clips.critical);
+  assert.notDeepEqual(clips.jam, clips.release);
+  assert.notDeepEqual(clips.clang, clips.radiance);
+  assert.notDeepEqual(clips.clang, clips.impact);
+});
+
+test("the jam sounds once before the normal reload, even across a pause", (t) => {
+  const media = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: false });
+  t.after(() => {
+    if (media) globalThis.matchMedia = media;
+    else delete globalThis.matchMedia;
+  });
+  const drum = { style: {} };
+  const button = {
+    querySelector: () => drum,
+    querySelectorAll: () => [],
+    classList: { toggle() {} },
+  };
+  const sounds = [];
+  const update = magazine(button, { children: [] }, (name) =>
+    sounds.push(name),
+  );
+  const game = record({ seed: 1 });
+  game.s.running = true;
+  game.act(miss);
+  update(game.s);
+  assert.deepEqual(sounds, []);
+  game.act(miss);
+  update(game.s);
+  game.s.paused = true;
+  game.tick(2);
+  update(game.s);
+  game.s.paused = false;
+  game.tick(0.949);
+  update(game.s);
+  assert.deepEqual(sounds, ["jam"]);
+  assert.equal(drum.style.transform, "");
+  game.tick(0.001);
+  update(game.s);
+  assert.deepEqual(sounds, ["jam", "release"]);
+  game.tick(0.95);
+  update(game.s);
+  game.act(miss);
+  game.act(refill);
+  update(game.s);
+  assert.deepEqual(sounds, ["jam", "release", "release"]);
 });
 
 test("shots reuse their audio data with variation and impacts follow the initial report", () => {

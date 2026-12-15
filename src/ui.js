@@ -91,12 +91,14 @@ export const labels = {
     enterScreen: "Full screen",
     exitScreen: "Exit full screen",
     screenError: "Couldn’t change full screen mode.",
-    reason: "Safari’s toolbars leave less room to play.",
+    reason: "Add the game to your Home Screen to hide the browser bars.",
+    screenReason: "Hide the browser bars for more room to play.",
+    dismiss: "Dismiss",
     share: "Tap <b>Share</b> in Safari. If it’s hidden, tap <b>•••</b> first.",
     addHome: "Tap <b>Add to Home Screen</b>.",
     webApp: "Turn on <b>Open as Web App</b> if shown. Tap <b>Add</b>.",
     launch: "Open <b>Nun of Duty</b> from your Home Screen.",
-    playHere: "Play in Safari",
+    playHere: "Continue in browser",
   },
   it: {
     score: "Punteggio",
@@ -184,14 +186,18 @@ export const labels = {
     enterScreen: "Schermo intero",
     exitScreen: "Esci da schermo intero",
     screenError: "Impossibile cambiare la modalità a schermo intero.",
-    reason: "Le barre di Safari riducono lo spazio di gioco.",
+    reason:
+      "Aggiungi il gioco alla schermata Home per nascondere le barre del browser.",
+    screenReason:
+      "Nascondi le barre del browser per avere più spazio per giocare.",
+    dismiss: "Chiudi",
     share:
       "In Safari tocca <b>Condividi</b>. Se non lo vedi, tocca <b>•••</b>.",
     addHome: "Tocca <b>Aggiungi alla schermata Home</b>.",
     webApp:
       "Attiva <b>Apri come app web</b> se presente. Tocca <b>Aggiungi</b>.",
     launch: "Apri <b>Nun of Duty</b> dalla schermata Home.",
-    playHere: "Gioca in Safari",
+    playHere: "Continua nel browser",
   },
 };
 

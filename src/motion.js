@@ -1,16 +1,9 @@
 import { ui } from "./ui.js";
-
-function isAppleTouchDevice(nav) {
-  return (
-    /iPhone|iPad|iPod/.test(nav?.userAgent) ||
-    (nav?.maxTouchPoints > 1 &&
-      (nav.platform === "MacIntel" || /Macintosh/.test(nav.userAgent)))
-  );
-}
+import { isAndroid, isAppleTouchDevice } from "./platform.js";
 
 export function desktopControls(win) {
   const nav = win.navigator;
-  if (isAppleTouchDevice(nav) || /Android/i.test(nav.userAgent)) return false;
+  if (isAppleTouchDevice(nav) || isAndroid(nav)) return false;
   // A touch-screen laptop can still have a mouse as its primary pointer.
   return !nav.maxTouchPoints || win.matchMedia("(pointer: fine)").matches;
 }

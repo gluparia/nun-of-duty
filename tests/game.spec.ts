@@ -20,7 +20,16 @@ async function rotate(page: Page, toPortrait: boolean) {
   await page.clock.fastForward(100);
 }
 
+async function dismissDisplayTip(page: Page) {
+  const tip = page.locator("#home-tip");
+  if (await tip.isVisible()) {
+    await page.locator("#dismiss-display").click();
+    await expect(tip).toBeHidden();
+  }
+}
+
 async function chooseManual(page: Page) {
+  await dismissDisplayTip(page);
   const guide = page.locator("#guide");
   await expect(guide).toBeVisible({ timeout: 30000 });
   await page.locator("#manual").click();
@@ -53,8 +62,10 @@ test("portrait pauses play and landscape fills the viewport and restores WebGL",
   await expect(canvas).toHaveAttribute("data-engine", /three/i, {
     timeout: 30000,
   });
+  await dismissDisplayTip(page);
   for (const portrait of [true, false]) {
     await rotate(page, portrait);
+    await expect(page.locator("#home-tip")).toBeHidden();
     await expect
       .poll(() =>
         canvas.evaluate((el: HTMLCanvasElement) =>
@@ -157,15 +168,10 @@ test("explains missing WebGL", async ({ page }) => {
 test.describe("Italian interface", () => {
   test.use({ locale: "it-IT" });
 
-  test("a short landscape view shows Home Screen help only in iPhone Safari", async ({
+  test("mobile display options come before the rotation reminder", async ({
     page,
   }, info) => {
     await freezeClock(page);
-    // Keep the screen fixed as the browser's toolbars reduce the viewport.
-    await page.addInitScript(() => {
-      Object.defineProperty(screen, "width", { value: 390 });
-      Object.defineProperty(screen, "height", { value: 844 });
-    });
     await page.setViewportSize({ width: 390, height: 660 });
     await page.goto("./");
     test.skip(
@@ -177,7 +183,37 @@ test.describe("Italian interface", () => {
       "Ruota in orizzontale",
     );
     const tip = page.locator("#home-tip");
+    if (info.project.use.hasTouch) {
+      await expect(tip).toBeVisible();
+      await expect(page.locator("#rotate")).toBeHidden();
+      await expect(page.locator("#guide")).toBeHidden();
+      expect(
+        await tip.evaluate((el) => el.scrollHeight <= el.clientHeight),
+      ).toBe(true);
+      await page.screenshot({
+        path: info.outputPath("home-tip.png"),
+        scale: "css",
+      });
+      if (info.project.name === "android") {
+        await expect(page.locator("#home-steps")).toBeHidden();
+        await expect(tip.getByRole("button", { name: "Chiudi" })).toBeVisible();
+        await tip.getByRole("button", { name: "Schermo intero" }).tap();
+        await expect
+          .poll(() =>
+            page.evaluate(
+              () => document.fullscreenElement === document.documentElement,
+            ),
+          )
+          .toBe(true);
+        await page.evaluate(() => document.exitFullscreen());
+      } else {
+        await expect(tip).toContainText("Aggiungi alla schermata Home");
+        await expect(page.locator("#start-fullscreen")).toBeHidden();
+        await tip.getByRole("button", { name: "Continua nel browser" }).tap();
+      }
+    }
     await expect(tip).toBeHidden();
+    await expect(page.locator("#rotate")).toBeVisible();
     const canvas = page.locator("canvas");
     await expect(canvas).toHaveAttribute("data-orientation", "portrait", {
       timeout: 30000,
@@ -185,6 +221,8 @@ test.describe("Italian interface", () => {
     await page.setViewportSize({ width: 844, height: 280 });
     await page.clock.fastForward(100);
     await expect(canvas).toHaveAttribute("data-orientation", "landscape");
+    await expect(tip).toBeHidden();
+    await expect(page.locator("#guide")).toBeVisible();
     if (!info.project.use.hasTouch) {
       await expect(page.locator("#pc-help")).toContainText("Muovi il mouse");
       await expect(page.locator("#sensitivity")).toHaveAccessibleName(
@@ -224,17 +262,6 @@ test.describe("Italian interface", () => {
       await expect(fullscreen).toHaveAccessibleName("Schermo intero");
     } else await expect(fullscreen).toBeHidden();
     if (info.project.name === "ios") {
-      await expect(tip).toBeVisible();
-      await expect(page.locator("#guide")).toBeHidden();
-      await expect(tip).toContainText("Aggiungi alla schermata Home");
-      expect(
-        await tip.evaluate((el) => el.scrollHeight <= el.clientHeight),
-      ).toBe(true);
-      await page.screenshot({
-        path: info.outputPath("home-tip.png"),
-        scale: "css",
-      });
-      await tip.getByRole("button", { name: "Gioca in Safari" }).tap();
       await page.setViewportSize({ width: 667, height: 245 });
       await page.clock.fastForward(100);
       const guide = page.locator("#guide");
@@ -335,6 +362,8 @@ test("motion starts only after the player selects Enable tilt", async ({
   );
   await page.clock.fastForward(100);
   await expect(page.locator("#health")).toHaveText("2 / 2");
+  await expect(html).not.toHaveAttribute("data-motion-requested", /.+/);
+  await dismissDisplayTip(page);
   await expect(page.locator("#guide")).toBeVisible();
   await expect(page.locator("#guide")).toContainText("accelerometer");
   await expect(html).not.toHaveAttribute("data-motion-requested", /.+/);

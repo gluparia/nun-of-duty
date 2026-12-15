@@ -391,7 +391,8 @@ dialog button:focus-visible {
   outline-offset: 2px;
 }
 #resume,
-#home-tip button,
+#start-fullscreen,
+#start-fullscreen[hidden] + #dismiss-display,
 #resume[hidden] + #restart {
   background: #9d1621;
 }
@@ -423,10 +424,10 @@ dialog button:focus-visible {
   transform: rotate(180deg);
 }
 #home-reason {
-  margin: 3px auto 0;
+  margin: 10px auto 0;
   font-size: inherit;
 }
-#home-tip ol {
+#home-steps:not([hidden]) {
   display: grid;
   gap: clamp(2px, 1.5dvh, 8px);
   width: max-content;
@@ -455,16 +456,37 @@ dialog button:focus-visible {
   color: var(--gold);
   font-weight: inherit;
 }
+.display-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: clamp(10px, 3.5dvh, 18px);
+}
+#start-fullscreen:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 #home-tip button {
   width: 100%;
   margin: 0;
   min-height: 44px;
 }
+@media (orientation: landscape) {
+  .display-actions {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+  #home-tip button {
+    letter-spacing: 0.06em;
+    font-size: 16px;
+  }
+}
 @media (max-height: 236px) {
-  #home-reason {
+  #home-reason:has(+ #home-steps:not([hidden])) {
     display: none;
   }
-  #home-tip ol {
+  #home-steps:not([hidden]) {
     gap: 2px;
   }
 }
@@ -673,7 +695,7 @@ dialog button:focus-visible {
   #damage {
     display: none;
   }
-  #rotate {
+  #rotate:not([hidden]) {
     position: fixed;
     inset: 0;
     display: flex;

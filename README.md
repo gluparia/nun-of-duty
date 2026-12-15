@@ -127,9 +127,10 @@ Some browsers release the mouse when you leave full screen. The game pauses when
 
 The browser tab, Home Screen, rotation prompt, score badge and pause menu use the same gold Charmer emblem. In Safari, tap **Share** (under **•••** on some layouts), then **Add to Home Screen**. Turn on **Open as Web App** if available and tap **Add**. Open the game from the new icon to play without Safari’s toolbars. If iOS keeps a previous icon, remove the old shortcut and add it again.
 
-Before a run, iPhone Safari shows these steps in landscape if the visible page is at least 40 CSS pixels shorter than the screen’s short side. This estimates space lost to the toolbars. The tip responds to viewport changes and stays hidden in standalone and full-screen modes. **Play in Safari** dismisses it for the tab session, or for the page if storage is blocked. The tip never interrupts an active run.
+On phones and tablets, the game checks the display mode once when the page loads. The prompt comes before the rotation reminder in portrait and before the controls guide in landscape. It stays closed during play, rotation and restarts. Full-screen and standalone launches skip this step.
 
-On Android, tap the four corners beside the sound button to enter or exit full screen. This button uses the browser’s Fullscreen API on the entire page so the controls stay visible. The browser requires a tap. If the browser blocks the request, the game stays playable. The installed game requests full screen at launch through the web app manifest. Browsers that do not support this display mode can fall back to standalone mode. The button stays hidden when the installed game already fills the screen or the API is unavailable.
+- On iPhone and iPad, follow the Home Screen instructions above or tap **Continue in browser**.
+- On Android, tap **Full screen** to hide the browser bars or **Dismiss** to continue. If the request fails, you can try again or dismiss the prompt. Browsers without the Fullscreen API skip this step. During play, use the four corners beside the sound button to enter or exit full screen. The installed game requests full screen at launch through the web app manifest.
 
 When the browser hides the game, the current run pauses. Select **Resume** on return to restore sound. The mute setting persists when switching apps. Reduce Motion disables cylinder rotation, head bob and side-to-side sway during walks.
 

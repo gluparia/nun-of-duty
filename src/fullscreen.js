@@ -1,16 +1,17 @@
 import { ui } from "./ui.js";
+import { isAndroid } from "./platform.js";
+
+export function canFullscreen(doc) {
+  return doc.fullscreenEnabled && !!doc.documentElement.requestFullscreen;
+}
+
+export function enterFullscreen(doc) {
+  return doc.documentElement.requestFullscreen({ navigationUI: "hide" });
+}
 
 export function setupFullscreen(win, button, signal, notify, desktop = false) {
   const { document: doc, navigator } = win;
-  const android =
-    navigator.userAgentData?.platform === "Android" ||
-    /\bAndroid\b/i.test(navigator.userAgent);
-  if (
-    (!android && !desktop) ||
-    !doc.fullscreenEnabled ||
-    !doc.documentElement.requestFullscreen
-  )
-    return;
+  if ((!isAndroid(navigator) && !desktop) || !canFullscreen(doc)) return;
 
   const mode = win.matchMedia("(display-mode: fullscreen)");
   function sync() {
@@ -25,8 +26,7 @@ export function setupFullscreen(win, button, signal, notify, desktop = false) {
   async function toggle() {
     try {
       if (doc.fullscreenElement) await doc.exitFullscreen();
-      else
-        await doc.documentElement.requestFullscreen({ navigationUI: "hide" });
+      else await enterFullscreen(doc);
     } catch {
       if (!signal.aborted) notify(ui.screenError);
     }

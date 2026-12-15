@@ -1,5 +1,4 @@
 import { gameAudio } from "./audio.js";
-import { createHomeTip } from "./home-screen.js";
 import { setupFullscreen } from "./fullscreen.js";
 import { setupScores, startSession } from "./scores.js";
 import { setupMenuEscape, setupPlayControls, ui } from "./ui.js";
@@ -431,7 +430,6 @@ const updateGuide = setupControls(
   message,
   mouse,
 );
-const updateHomeTip = createHomeTip(window, homeTip, controls.signal, orient);
 function orient() {
   const orientation = portrait() ? "portrait" : "landscape";
   if (canvas.dataset.orientation !== orientation) {
@@ -447,11 +445,9 @@ function orient() {
       menu.close();
     } else if (s.paused && !menu.open) menu.showModal();
   }
-  // Toolbars can finish resizing after the orientation change. Never
-  // interrupt a run or an in-progress gesture to display the tip.
-  updateHomeTip(!s.running && !s.paused && !playfield.active && !portrait());
   updateGuide(!portrait() && !homeTip.open && !s.paused);
 }
+listen(homeTip, "close", orient);
 listen(window, "resize", orient);
 if (window.visualViewport) listen(window.visualViewport, "resize", orient);
 orient();

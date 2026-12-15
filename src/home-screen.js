@@ -1,47 +1,69 @@
-const dismissedKey = "nun-of-duty.home-tip";
+import { canFullscreen, enterFullscreen } from "./fullscreen.js";
+import { isAndroid, isAppleTouchDevice } from "./platform.js";
+import { ui } from "./ui.js";
 
-// Safari does not report which bars are up. Compare the playable height
-// with the screen's short side, even when iOS reports portrait dimensions.
-export function needsHomeTip(win) {
-  const { navigator, screen, innerWidth, innerHeight, visualViewport } = win;
+export function displayTipFor(win) {
+  const { navigator, document: doc } = win;
   if (
-    innerWidth <= innerHeight ||
-    !/\biPhone\b.*\bVersion\/.*\bSafari\//.test(navigator.userAgent) ||
+    doc.fullscreenElement ||
+    doc.webkitFullscreenElement ||
     navigator.standalone ||
     win.matchMedia("(display-mode: standalone), (display-mode: fullscreen)")
       .matches
   )
-    return false;
-
-  const height = Math.min(innerHeight, visualViewport?.height || innerHeight);
-  return Math.min(screen.height, screen.width) - height >= 40;
+    return null;
+  if (isAppleTouchDevice(navigator)) return "ios";
+  if (isAndroid(navigator) && canFullscreen(doc)) return "android";
+  return null;
 }
 
-export function createHomeTip(win, dialog, signal, onDismiss) {
-  let dismissed = false;
-  try {
-    dismissed = win.sessionStorage.getItem(dismissedKey) === "1";
-  } catch {
-    // The in-memory flag still works when website data is blocked.
+// Run once per page load. Rotation and resuming a run must never reopen it.
+export function showDisplayTip(win) {
+  const doc = win.document;
+  const rotate = doc.getElementById("rotate");
+  const mode = displayTipFor(win);
+  if (!mode) {
+    rotate.hidden = false;
+    return;
   }
 
-  function dismiss(event) {
-    event.preventDefault();
-    dismissed = true;
-    try {
-      win.sessionStorage.setItem(dismissedKey, "1");
-    } catch {
-      // Keep the dismissal for the lifetime of this page.
-    }
-    dialog.close();
-    onDismiss();
-  }
+  const dialog = doc.getElementById("home-tip");
+  const dismiss = doc.getElementById("dismiss-display");
+  const controller = new AbortController();
+  const { signal } = controller;
+  const close = () => dialog.close();
+  dialog.addEventListener(
+    "close",
+    () => {
+      controller.abort();
+      rotate.hidden = false;
+    },
+    { once: true },
+  );
+  dismiss.addEventListener("click", close, { signal });
 
-  dialog.querySelector("button").addEventListener("click", dismiss, { signal });
-  dialog.addEventListener("cancel", dismiss, { signal });
-  return function update(eligible) {
-    if (!eligible || dismissed || !needsHomeTip(win)) {
-      if (dialog.open) dialog.close();
-    } else if (!dialog.open) dialog.showModal();
-  };
+  if (mode === "android") {
+    const button = doc.getElementById("start-fullscreen");
+    const reason = doc.getElementById("home-reason");
+    doc.getElementById("home-steps").hidden = true;
+    reason.textContent = ui.screenReason;
+    dismiss.textContent = ui.dismiss;
+    button.hidden = false;
+    button.addEventListener(
+      "click",
+      async () => {
+        button.disabled = true;
+        try {
+          // Request from the tap itself, before waiting for any other work.
+          if (!doc.fullscreenElement) await enterFullscreen(doc);
+          close();
+        } catch {
+          reason.textContent = ui.screenError;
+          button.disabled = false;
+        }
+      },
+      { signal },
+    );
+  }
+  dialog.showModal();
 }

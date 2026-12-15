@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { labels, languageFor, ui } from "../src/ui.js";
-import { createHomeTip, needsHomeTip } from "../src/home-screen.js";
+import { displayTipFor, showDisplayTip } from "../src/home-screen.js";
 import { setupFullscreen } from "../src/fullscreen.js";
 import { readFileSync } from "node:fs";
 
@@ -73,86 +73,162 @@ test("the first supported browser language wins, including regional preferences"
   assert.match(labels.it.hearts(1), /1 cuore su 3/);
 });
 
-function safari() {
-  return {
-    navigator: {
-      userAgent: "Mozilla/5.0 (iPhone) Version/26.0 Mobile/15E148 Safari/604.1",
-    },
-    screen: { width: 390, height: 844 },
-    innerWidth: 844,
-    innerHeight: 390,
-    visualViewport: { height: 302 },
+function startup(userAgent = "iPhone") {
+  const elements = {
+    rotate: { hidden: true },
+    "home-steps": { hidden: false },
+    "home-reason": {},
+    "start-fullscreen": Object.assign(new EventTarget(), { hidden: true }),
+    "dismiss-display": new EventTarget(),
+    "home-tip": Object.assign(new EventTarget(), {
+      open: false,
+      showModal() {
+        this.open = true;
+      },
+      close() {
+        this.open = false;
+        this.dispatchEvent(new Event("close"));
+      },
+    }),
+  };
+  const requests = [];
+  const win = {
+    navigator: { userAgent },
+    innerWidth: 390,
+    innerHeight: 844,
     matchMedia: () => ({ matches: false }),
+    document: {
+      fullscreenEnabled: true,
+      documentElement: {
+        async requestFullscreen(options) {
+          requests.push(options);
+        },
+      },
+      getElementById: (id) => elements[id],
+    },
+  };
+  return {
+    win,
+    requests,
+    rotate: elements.rotate,
+    dialog: elements["home-tip"],
+    steps: elements["home-steps"],
+    reason: elements["home-reason"],
+    enter: elements["start-fullscreen"],
+    dismiss: elements["dismiss-display"],
   };
 }
 
-test("the iPhone tip uses the visible landscape height, with or without VisualViewport", () => {
-  const win = safari();
-  assert.ok(needsHomeTip(win));
-  win.visualViewport.height = 351;
-  assert.equal(needsHomeTip(win), false);
-  win.visualViewport.height = 350;
-  assert.ok(needsHomeTip(win));
-  win.visualViewport = null;
-  assert.equal(needsHomeTip(win), false);
-  win.innerHeight = 280;
-  win.screen = { width: 844, height: 390 };
-  assert.ok(needsHomeTip(win));
-});
-
-test("the tip excludes portrait, other browsers, other devices and standalone launches", () => {
-  const win = safari();
-  assert.equal(
-    needsHomeTip({ ...win, innerWidth: 390, innerHeight: 660 }),
-    false,
-  );
-  assert.equal(
-    needsHomeTip({ ...win, matchMedia: () => ({ matches: true }) }),
-    false,
-  );
-  win.navigator.standalone = true;
-  assert.equal(needsHomeTip(win), false);
+test("Home Screen steps precede rotation on iPhone and iPad, even with desktop browsing", () => {
   for (const userAgent of [
-    "iPad Version/17 Safari/604",
-    "iPhone CriOS/140 Mobile Safari/605",
-    "Android Chrome/140 Safari/537",
+    "iPhone Version/26 Safari/604",
+    "iPhone CriOS/140",
+    "iPad",
+    "Macintosh",
   ]) {
-    assert.equal(needsHomeTip({ ...win, navigator: { userAgent } }), false);
+    const { win, dialog, rotate, steps, enter, dismiss } = startup(userAgent);
+    win.navigator.maxTouchPoints = 5;
+    showDisplayTip(win);
+    assert.ok(dialog.open && rotate.hidden);
+    assert.ok(enter.hidden && !steps.hidden);
+    win.innerWidth = 930;
+    assert.equal(displayTipFor(win), "ios");
+    dismiss.dispatchEvent(new Event("click"));
+    assert.ok(!dialog.open && !rotate.hidden);
   }
 });
 
-test("the tip stays dismissed when storage is blocked and never interrupts play", () => {
-  const win = safari();
-  Object.defineProperty(win, "sessionStorage", {
-    get() {
-      throw Error("disabled");
-    },
-  });
-  const dialog = new EventTarget();
-  const button = new EventTarget();
-  dialog.querySelector = () => button;
-  dialog.open = false;
-  dialog.showModal = () => {
-    dialog.open = true;
+test("full screen, standalone, desktop and unsupported Android skip the tip", () => {
+  for (const [userAgent, configure] of [
+    [
+      "iPhone",
+      (win) => {
+        win.navigator.standalone = true;
+      },
+    ],
+    [
+      "iPad",
+      (win) => {
+        win.document.webkitFullscreenElement = {};
+      },
+    ],
+    [
+      "Android",
+      (win) => {
+        win.document.fullscreenElement = {};
+      },
+    ],
+    [
+      "Android",
+      (win) => {
+        win.matchMedia = (query) => ({ matches: query.includes("fullscreen") });
+      },
+    ],
+    [
+      "iPhone",
+      (win) => {
+        win.matchMedia = (query) => ({ matches: query.includes("standalone") });
+      },
+    ],
+    [
+      "Android",
+      (win) => {
+        win.document.fullscreenEnabled = false;
+      },
+    ],
+    [
+      "Android",
+      (win) => {
+        delete win.document.documentElement.requestFullscreen;
+      },
+    ],
+    ["Macintosh", () => {}],
+    ["Windows", () => {}],
+  ]) {
+    const { win, dialog, rotate } = startup(userAgent);
+    configure(win);
+    showDisplayTip(win);
+    assert.ok(!dialog.open && !rotate.hidden);
+  }
+});
+
+test("Android offers Full screen and Dismiss before rotation and requests directly on tap", async () => {
+  const { win, requests, dialog, rotate, steps, enter, dismiss } =
+    startup("Android");
+  showDisplayTip(win);
+  assert.ok(dialog.open && rotate.hidden);
+  assert.ok(!enter.hidden && steps.hidden);
+  assert.equal(dismiss.textContent, ui.dismiss);
+  assert.deepEqual(requests, []);
+  enter.dispatchEvent(new Event("click"));
+  assert.deepEqual(requests, [{ navigationUI: "hide" }]);
+  await Promise.resolve();
+  assert.ok(!dialog.open && !rotate.hidden);
+});
+
+test("Android can dismiss in landscape without a fullscreen request", () => {
+  const { win, requests, dialog, rotate, dismiss } = startup("Linux");
+  win.navigator.userAgentData = { platform: "Android" };
+  win.innerWidth = 900;
+  showDisplayTip(win);
+  assert.ok(dialog.open && rotate.hidden);
+  dismiss.dispatchEvent(new Event("click"));
+  assert.ok(!dialog.open && !rotate.hidden);
+  assert.deepEqual(requests, []);
+});
+
+test("blocked Android full screen keeps retry and dismissal available", async () => {
+  const { win, dialog, rotate, reason, enter, dismiss } = startup("Android");
+  win.document.documentElement.requestFullscreen = async () => {
+    throw Error("blocked");
   };
-  dialog.close = () => {
-    dialog.open = false;
-  };
-  let dismissals = 0;
-  const update = createHomeTip(
-    win,
-    dialog,
-    new AbortController().signal,
-    () => dismissals++,
-  );
-  update(false);
-  assert.equal(dialog.open, false);
-  update(true);
-  assert.equal(dialog.open, true);
-  button.dispatchEvent(new Event("click"));
-  update(true);
-  assert.equal(dialog.open, false);
-  assert.equal(dismissals, 1);
+  showDisplayTip(win);
+  enter.dispatchEvent(new Event("click"));
+  await Promise.resolve();
+  assert.equal(reason.textContent, ui.screenError);
+  assert.ok(dialog.open && rotate.hidden && !enter.disabled);
+  dismiss.dispatchEvent(new Event("click"));
+  assert.ok(!dialog.open && !rotate.hidden);
 });
 
 test("English and Italian show 8× for gold in the rules and the reward", () => {

@@ -41,12 +41,14 @@ test("the game waits for input, pauses and runs indefinitely without damage", ()
 });
 
 test("a kill removes the target from play and preserves the spawn gap", () => {
-  const state = { ...round(), running: true, fall: 0.001 };
-  step(state, 1.118);
+  // A nun starts behind cover. The crossing starts in view.
+  const regularNun = () => 0.4;
+  const state = { ...round(regularNun), running: true, fall: 0.001 };
+  step(state, 1.118, regularNun);
   assert.equal(state.spot, 0);
   assert.equal(hit(state), 0);
   assert.equal(pose(state).visible, false);
-  step(state, 0.002);
+  step(state, 0.002, regularNun);
   assert.notEqual(state.spot, 0);
   const hidden = pose(state);
   assert.equal(hidden.visible, false);
@@ -117,11 +119,11 @@ test("each look can appear as an ordinary nun or a zombie", () => {
 });
 
 test("the opening cemetery starts at 10% and averages one zombie in ten", () => {
-  const state = { ...round(() => 0.999), running: true };
+  const state = { ...round(() => 0.95), running: true };
   for (let i = 0; i < 9; i++) {
     assert.equal(state.nun.zombie, false);
     state.sceneElapsed = 0; // Sample only the opening difficulty.
-    step(state, 6, () => 0.999);
+    step(state, 6, () => 0.95);
   }
   assert.equal(state.nun.zombie, true);
   let total = 0;
@@ -234,7 +236,7 @@ test("a tough zombie survives a reload, scores once, then rerolls on respawn", (
   hit(state);
   assert.equal(state.score, killPoints(3.6 + reloadSeconds, false));
   assert.equal(state.nun.remaining, 0);
-  step(state, 1.2, rolls(0, 0.87, 0.95));
+  step(state, 1.2, rolls(0, 0.84, 0.95));
   assert.equal(state.nun.look, looks[8]);
   assert.equal(state.nun.remaining, 1);
   assert.equal(state.nun.zombie, false);

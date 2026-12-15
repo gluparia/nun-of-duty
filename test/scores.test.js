@@ -182,7 +182,8 @@ test("the earliest remaining score sets the alarm after displacement", (t) => {
 });
 
 test("public score validation rejects malformed entries and leaves accented names intact", () => {
-  for (const score of [-1, null, "10", 1.2, 1e13, NaN])
+  assert.equal(submission(entry(-400)).score, -400);
+  for (const score of [-1e9, null, "10", 1.2, 1e13, NaN])
     assert.equal(submission(entry(score)), null);
   for (const name of ["   ", "$$$", "<img>", "x".repeat(19), "bad\nname", 8])
     assert.equal(submission(entry(200, name)), null);

@@ -75,7 +75,7 @@ export function gameAudio(target, signal, voices) {
     });
   signal.addEventListener("abort", retire, { once: true });
 
-  function play(name, delay = 0) {
+  function play(name, delay = 0, speaker) {
     played = true;
     const audio = wake(true);
     if (!audio) return;
@@ -93,7 +93,8 @@ export function gameAudio(target, signal, voices) {
     bus ??= effectBus(audio);
     source.connect(bus);
     source.start(audio.currentTime + delay);
-    if (name === "impact" || name === "critical") voice.shout(audio, bus);
+    if (speaker !== null && (name === "impact" || name === "critical"))
+      voice.shout(audio, bus, speaker);
   }
 
   function tone(freq, to, length, gain, type = "sine") {

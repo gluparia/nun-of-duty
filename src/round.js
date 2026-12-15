@@ -7,7 +7,20 @@ export const route = [
   { id: "garden", title: "Garden", time: "Afternoon" },
   { id: "town", title: "Town", time: "Dusk" },
 ];
-export const rulesVersion = 5;
+export const rulesVersion = 9;
+export const priestMultiplier = 4;
+const crossingChance = 0.04;
+// A brisk walk through the foreground, including a short lead on both edges.
+const crossingHalfWidth = 6.6;
+// Both a crossing and a zombie charge take less time after each scene.
+function stagePace(stage) {
+  return 0.72 + 0.28 * (6 / 7) ** stage;
+}
+function crossingSpeed({ version, stage }) {
+  // Old signed games must still end a crossing on its original frame.
+  if (version < 9) return version === 8 ? 1.85 : 2.15;
+  return 1.85 / stagePace(stage);
+}
 export const goldenMultiplier = 8;
 export const sceneSeconds = 30;
 export const travelSeconds = 4.4;
@@ -24,7 +37,9 @@ const spots = [
   [-6.6, -2.31, -8.28],
 ];
 const retreatSeconds = 0.78;
-function exposure({ nun, version }) {
+function exposure(s) {
+  const { nun, version } = s;
+  if (nun.priest) return (crossingHalfWidth + nun.approach) / crossingSpeed(s);
   if (!nun.golden) return 4;
   const extra = nun.maxHits - 1;
   const reloading = Math.floor(extra / 6) * reloadSeconds;
@@ -47,15 +62,20 @@ export function zombieGap(rate, random) {
   return Math.floor(mean) + offset + (fraction && random() < fraction ? 1 : 0);
 }
 
-function appearance(random, previous, stage = 0, allowGold = false) {
-  // Split off 5% of the uniform look roll only after a full circuit.
-  const chance = allowGold && stage >= route.length ? 0.05 : 0;
+function appearance(random, previous, stage, version) {
+  // Use disjoint parts of the same uniform roll. Keep both the chance of
+  // gold and the random stream of previously signed sessions unchanged.
+  const gold = version >= 3 && stage >= route.length ? 0.05 : 0;
+  const limit = version >= 6 ? 1 - crossingChance : 1;
   const roll = random();
-  const golden = roll < chance;
-  const look = golden
-    ? "Golden"
-    : looks[Math.floor(((roll - chance) / (1 - chance)) * looks.length)];
-  const entry = previous ? 0.85 : 0;
+  const golden = roll < gold;
+  const priest = roll >= limit;
+  const look = priest
+    ? "Priest"
+    : golden
+      ? "Golden"
+      : looks[Math.floor(((roll - gold) / (limit - gold)) * looks.length)];
+  const entry = previous && !priest ? 0.85 : 0;
   const rate = Math.min(50, 10 + 5 * stage);
   let untilZombie;
   if (!previous) untilZombie = Math.floor(random() * 10);
@@ -66,21 +86,29 @@ function appearance(random, previous, stage = 0, allowGold = false) {
       ((previous.untilZombie - 1) * previous.rate) / rate,
     );
   }
-  // If a zombie was due, keep it due for the next non-gold appearance.
-  if (golden && untilZombie === 0) untilZombie = 1;
+  // If a zombie was due, keep it due for the next regular appearance.
+  if ((golden || priest) && untilZombie === 0) untilZombie = 1;
   const zombie = untilZombie === 0;
   const extra = Math.min(8, stage);
-  const base = zombie || golden ? 2 + Math.floor(random() * 9) : 1;
-  const maxHits = zombie || golden ? base + extra : 1;
+  // Older signed crossings had one hit point and used no health roll.
+  const multipleHits = zombie || golden || (priest && version >= 7);
+  const base = multipleHits ? 2 + Math.floor(random() * 9) : 1;
+  const maxHits = multipleHits ? base + extra : 1;
   // Compare the same base roll across stages. Reserve time for reloads
   // without slowing the charge when an extra hit crosses a magazine boundary.
-  const pace = 0.72 + 0.28 * (6 / 7) ** stage;
   const charge = zombie
     ? (3.15 + 0.32 * (base - 2) + Math.floor((base - 1) / 6) * reloadSeconds) *
-      pace
+      stagePace(stage)
     : 0;
   return {
     look,
+    // Split the crossing range equally. On the idle title frame the
+    // first pair must already be in view or the game waits on a blank path.
+    ...(priest && {
+      priest,
+      direction: roll < (limit + 1) / 2 ? 1 : -1,
+      approach: previous ? crossingHalfWidth : 2.25,
+    }),
     zombie,
     golden,
     rate,
@@ -117,13 +145,38 @@ export function canHit(s) {
 
 export function hit(s, headshot = false, random = Math.random) {
   if (!canHit(s) || (s.nun.golden && !headshot)) return 0;
-  const damage = headshot && !s.nun.golden ? headshotDamage(random()) : 1;
+  const legacy = s.nun.priest && s.version < 7;
+  const damage =
+    headshot && !s.nun.golden && !legacy ? headshotDamage(random()) : 1;
   s.nun.remaining = Math.max(0, s.nun.remaining - damage);
   if (s.nun.remaining > 0) {
     s.flinch = 0.22;
     return 0;
   }
-  const points = killPoints(s.age, headshot, s.nun.golden, s.version);
+  if (s.nun.priest) {
+    // In version 6 a body event represented any hit outside his head.
+    const saved = !legacy || headshot;
+    return finish(s, crossingPoints(s, saved), headshot);
+  }
+  return finish(
+    s,
+    killPoints(s.age, headshot, s.nun.golden, s.version),
+    headshot,
+  );
+}
+
+function crossingPoints(s, saved) {
+  s.nun.rescued = saved;
+  return killPoints(s.age, false) * priestMultiplier * (saved ? 1 : -1);
+}
+
+export function hitHostage(s) {
+  if (s.version < 7 || !s.nun.priest || !canHit(s)) return 0;
+  return finish(s, crossingPoints(s, false), false);
+}
+
+function finish(s, points, headshot) {
+  s.flinch = 0;
   s.score += points;
   s.fall = 0.001;
   s.fatalHeadshot = headshot;
@@ -146,7 +199,7 @@ export function round(random = Math.random, version = rulesVersion) {
     running: false,
     paused: false,
     // The opening character is already out when the player takes control.
-    nun: appearance(random),
+    nun: appearance(random, null, 0, version),
     flinch: 0,
     spot: 0,
     age: 0,
@@ -159,7 +212,7 @@ export function round(random = Math.random, version = rulesVersion) {
 function next(s, random) {
   s.spot =
     (s.spot + 1 + Math.floor(random() * (spots.length - 1))) % spots.length;
-  s.nun = appearance(random, s.nun, s.stage, s.version >= 3);
+  s.nun = appearance(random, s.nun, s.stage, s.version);
   s.flinch = s.age = s.fall = s.recovery = 0;
   s.fatalHeadshot = false;
 }
@@ -246,6 +299,23 @@ function smooth(t) {
 }
 
 export function pose(s) {
+  if (s.nun.priest) {
+    const { direction, approach } = s.nun;
+    const speed = crossingSpeed(s);
+    return {
+      x: direction * (s.age * speed - approach),
+      y: 0.04,
+      z: -3.95,
+      visible: !s.travel && !s.fall && s.age < exposure(s),
+      direction,
+      age: s.age,
+      speed,
+      fall: s.fall,
+      rescued: !!s.nun.rescued,
+      burst: s.fatalHeadshot,
+      flinch: s.flinch,
+    };
+  }
   const [start, end, z] = spots[s.spot];
   const { entry, zombie, golden, charge } = s.nun;
   const exposed = s.age - entry;

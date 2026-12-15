@@ -1,7 +1,8 @@
 import * as T from "three";
 import { roster } from "./roster.js";
-import { glow } from "./model.js";
+import { glow, soft } from "./model.js";
 import { habit, animateHabit, alphaCutoff } from "./habit.js";
+import { crossing } from "./crossing.js";
 import { goldenNun } from "./golden.js";
 
 const urls = import.meta.glob("./cast/*.webp", {
@@ -51,12 +52,14 @@ export async function loadCast() {
   const models = new Map();
   let active;
 
-  function select({ look, zombie, golden }) {
+  function select({ look, zombie, golden, priest }) {
     const key = look + (zombie ? ":zombie" : "");
     if (active) active.mesh.visible = false;
     if (!models.has(key)) {
       let entry;
-      if (golden) {
+      if (priest) {
+        entry = crossing(sheets.get("./cast/crossing.webp"), soft);
+      } else if (golden) {
         entry = goldenNun(sheets.get("./cast/golden.webp").map);
       } else {
         const { normal, zombie: undead, eyes } = roster[look];
@@ -74,6 +77,7 @@ export async function loadCast() {
   }
 
   function intersect(ray) {
+    if (active.intersect) return active.intersect(ray);
     for (const contact of ray.intersectObject(active.mesh, false)) {
       if (active.opacity(contact) >= alphaCutoff)
         return {
@@ -89,6 +93,15 @@ export async function loadCast() {
 
   function update(pos, clock, flinch, zombie) {
     actor.position.set(pos.x, pos.y, pos.z);
+    keyLight.intensity = 1.72 + 0.21 * Math.sin(clock * 0.62);
+    candle.intensity =
+      2.5 + 0.47 * Math.sin(clock * 7.4) + 0.26 * Math.sin(clock * 17.2);
+    if (active.animate) {
+      actor.rotation.set(0, 0, 0);
+      actor.visible = pos.visible;
+      if (actor.visible) active.animate(pos);
+      return;
+    }
     const sway = Math.sin(clock * (zombie ? 3.3 : 1.7));
     actor.rotation.set(
       -flinch * 0.39,
@@ -99,9 +112,6 @@ export async function loadCast() {
       "YXZ",
     );
     actor.visible = pos.visible;
-    keyLight.intensity = 1.72 + 0.21 * Math.sin(clock * 0.62);
-    candle.intensity =
-      2.5 + 0.47 * Math.sin(clock * 7.4) + 0.26 * Math.sin(clock * 17.2);
     animateHabit(active, clock, pos, flinch, zombie);
     if (active.golden) {
       const { rig, mesh } = active;

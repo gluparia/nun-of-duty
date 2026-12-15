@@ -97,13 +97,15 @@ export function sky(scene) {
   return { dome, animate: flock(scene) };
 }
 
-// Wrap the sky around the view so wide screens never see a backdrop edge.
+// A full turn covers the corners of wide screens even at maximum yaw.
+// Reflect the outer sky so the sun and moon keep their size and position.
 export function panorama(scene, c) {
-  const dome = new T.PlaneGeometry(4, 2, 96, 48);
+  const dome = new T.PlaneGeometry(2 * Math.PI, 2, 144, 48);
   const points = dome.attributes.position;
   for (let i = 0; i < points.count; i++) {
     const lon = points.getX(i),
       v = points.getY(i);
+    dome.attributes.uv.setX(i, 0.5 + lon / 4);
     const lat = v + 0.5 * v ** 7;
     points.setXYZ(
       i,
@@ -112,10 +114,9 @@ export function panorama(scene, c) {
       -78 * Math.cos(lon) * Math.cos(lat),
     );
   }
-  const mesh = new T.Mesh(
-    dome,
-    new T.MeshBasicMaterial({ map: texture(c), fog: false }),
-  );
+  const map = texture(c);
+  map.wrapS = T.MirroredRepeatWrapping;
+  const mesh = new T.Mesh(dome, new T.MeshBasicMaterial({ map, fog: false }));
   mesh.position.y = 1.65;
   scene.add(mesh);
   return mesh;

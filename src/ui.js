@@ -1,4 +1,4 @@
-import { goldenMultiplier } from "./round.js";
+import { goldenMultiplier, priestMultiplier } from "./round.js";
 
 export function languageFor(nav) {
   const choices = nav?.languages?.length ? nav.languages : [nav?.language];
@@ -15,6 +15,7 @@ export const labels = {
     hearts: (count) => count + " of 3 hearts",
     sound: "Toggle sound",
     pause: "Pause",
+    pauseHint: "<kbd>ESC</kbd> to pause",
     reload: "Reload",
     jammed: "Jammed",
     rotate: "Turn to landscape",
@@ -22,6 +23,7 @@ export const labels = {
     paused: "Paused",
     gameOver: "Game over",
     resume: "Resume",
+    clickToResume: "Click to resume",
     restart: "Restart",
     again: "Play again",
     scores: "High scores",
@@ -49,12 +51,14 @@ export const labels = {
     unavailable: "Scores unavailable.",
     empty: "No scores yet.",
     back: "Back",
-    rules: `Stop zombies to keep your hearts. Faster kills earn more. Headshots deal 2–4 damage and score ×2. Golden Nuns take 1 per headshot and score ×${goldenMultiplier}.`,
+    rules: `Stop zombies to keep your hearts. Act fast for more points. Headshots deal 2–4 damage. Nun headshots score ×2. Save the boy for ×${priestMultiplier}. Gold takes 1 per headshot and scores ×${goldenMultiplier}.`,
     controls:
-      "Drag or tilt to aim. Tap or press Space to fire. Tap the cylinder or press R to reload.",
+      "Tilt, drag, or use both to aim. Tap or press Space to fire. Tap the cylinder or press R to reload.",
     headshot: "Headshot ×2",
     goldKill: `Golden Nun ×${goldenMultiplier}`,
     goldHint: "Aim for the head",
+    rescued: `Boy saved ×${priestMultiplier}`,
+    lost: `Boy lost ×${priestMultiplier}`,
     damage: (amount) => "Headshot · " + amount + " damage",
     aim: "Move your phone to aim",
     howTo: "How to play",
@@ -62,7 +66,8 @@ export const labels = {
       "<b>Tilt to aim.</b> Allow access to your accelerometer when asked.",
     noTilt: "<b>Tilt aiming</b> needs a device with an accelerometer.",
     dragHelp: "<b>Drag to aim.</b> Playing without tilt can be harder.",
-    fireHelp: "<b>Tap anywhere to fire.</b>",
+    fireHelp:
+      "<b>Tap anywhere to fire.</b> While dragging, tap with a second finger.",
     reloadHelp: "<b>Tap the cylinder to reload.</b>",
     mouseAim: "Move the mouse to aim.",
     mouseDrag: "Drag to aim.",
@@ -98,6 +103,7 @@ export const labels = {
     hearts: (count) => (count === 1 ? "1 cuore su 3" : count + " cuori su 3"),
     sound: "Attiva o disattiva l’audio",
     pause: "Pausa",
+    pauseHint: "<kbd>ESC</kbd> per mettere in pausa",
     reload: "Ricarica",
     jammed: "Arma inceppata",
     rotate: "Ruota in orizzontale",
@@ -105,6 +111,7 @@ export const labels = {
     paused: "In pausa",
     gameOver: "Partita finita",
     resume: "Riprendi",
+    clickToResume: "Clicca per riprendere",
     restart: "Ricomincia",
     again: "Gioca ancora",
     scores: "Classifica",
@@ -132,11 +139,13 @@ export const labels = {
     unavailable: "Classifica non disponibile.",
     empty: "Nessun punteggio.",
     back: "Indietro",
-    rules: `Ferma le zombie per salvare i cuori. Più sei veloce, più punti ottieni. I colpi alla testa infliggono 2–4 danni (punti ×2) o 1 danno alle suore d’oro (punti ×${goldenMultiplier}).`,
+    rules: `Ferma le zombie per salvare i cuori. La velocità premia. I colpi alla testa infliggono 2–4 danni (suore ×2). Salva il bambino per ×${priestMultiplier}. Le suore d’oro subiscono 1 danno alla testa (×${goldenMultiplier}).`,
     controls:
-      "Trascina o inclina per mirare. Tocca o premi Spazio per sparare. Tocca il tamburo o premi R per ricaricare.",
+      "Per mirare, inclina il telefono, trascina o fai entrambe le cose. Tocca o premi Spazio per sparare. Tocca il tamburo o premi R per ricaricare.",
     headshot: "Colpo alla testa ×2",
     goldKill: `Suora d’oro ×${goldenMultiplier}`,
+    rescued: `Bambino salvo ×${priestMultiplier}`,
+    lost: `Bambino perso ×${priestMultiplier}`,
     goldHint: "Mira alla testa",
     damage: (amount) =>
       "Colpo alla testa · " + amount + (amount === 1 ? " danno" : " danni"),
@@ -148,7 +157,8 @@ export const labels = {
       "<b>Per mirare inclinando il dispositivo</b> serve un accelerometro.",
     dragHelp:
       "<b>Trascina per mirare.</b> Senza sensore può essere più difficile.",
-    fireHelp: "<b>Tocca ovunque per sparare.</b>",
+    fireHelp:
+      "<b>Tocca ovunque per sparare.</b> Mentre trascini, tocca con un altro dito.",
     reloadHelp: "<b>Tocca il tamburo per ricaricare.</b>",
     mouseAim: "Muovi il mouse per mirare.",
     mouseDrag: "Trascina per mirare.",
@@ -199,4 +209,83 @@ export function localizePage(doc) {
     button.title = ui[key] + (key === "reload" ? " (R)" : "");
   }
   doc.getElementById("hearts").setAttribute("aria-label", ui.hearts(3));
+}
+
+// The modal makes controls outside it inert. Move the same sound button
+// into the dialog so its icon and pressed state follow the audio setting.
+export function setupPlayControls(canvas, signal, toggleSound) {
+  const doc = canvas.ownerDocument;
+  const sound = doc.getElementById("sound");
+  const pause = doc.getElementById("pause");
+  const nav = pause.parentElement;
+  const hint = doc.getElementById("pause-hint");
+  const title = doc.querySelector("#menu .game-title");
+  sound.addEventListener(
+    "click",
+    () => {
+      const muted = toggleSound();
+      sound.setAttribute("aria-pressed", String(!muted));
+      sound
+        .querySelector("use")
+        .setAttribute("href", muted ? "#silent" : "#audio");
+    },
+    { signal },
+  );
+
+  function sync() {
+    const paused = sound.parentElement === title;
+    const aiming = doc.pointerLockElement === canvas;
+    nav.hidden = paused || aiming;
+    hint.hidden = paused || !aiming;
+  }
+  doc.addEventListener("pointerlockchange", sync, { signal });
+  sync();
+  return function setControlsPaused(paused) {
+    if (paused) title.append(sound);
+    else pause.before(sound);
+    sync();
+  };
+}
+
+// Escape can leave the scores panel. Mouse play resumes only from the
+// button so the browser gets a fresh click for pointer lock.
+export function setupMenuEscape(menu, signal, { mouse, scores, resume }) {
+  function back() {
+    if (!scores.back() && mouse?.mode !== "mouse") resume();
+  }
+  const win = menu.ownerDocument.defaultView;
+  let held = false;
+  const reset = () => {
+    held = false;
+  };
+  win.addEventListener(
+    "keydown",
+    (event) => {
+      if (!menu.open || event.key !== "Escape") return;
+      event.preventDefault();
+      if (!event.repeat) held = true;
+    },
+    { signal },
+  );
+  win.addEventListener(
+    "keyup",
+    (event) => {
+      if (event.key !== "Escape" || !held) return;
+      event.preventDefault();
+      reset();
+      if (menu.open) back();
+    },
+    { signal },
+  );
+  // Keep platform back gestures working without handling Escape twice.
+  menu.addEventListener(
+    "cancel",
+    (event) => {
+      event.preventDefault();
+      if (!held) back();
+    },
+    { signal },
+  );
+  menu.addEventListener("close", reset, { signal });
+  win.addEventListener("blur", reset, { signal });
 }

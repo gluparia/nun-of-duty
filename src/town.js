@@ -301,4 +301,7 @@ export function town({ scene, g, flames }) {
         );
     }
   }
+  // Continue the street behind the player at the widest viewing angles.
+  for (const side of [-1, 1])
+    house(group(g, side * 5.9, 0, 5.8, -side * 1.48), 5.47, 3);
 }

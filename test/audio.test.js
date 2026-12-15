@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { gameAudio } from "../src/audio.js";
+import { setupPlayControls } from "../src/ui.js";
 import { makeEffects, sampleRate } from "../src/effects.js";
 import { magazine } from "../src/magazine.js";
 import { miss, record, refill } from "../src/replay.js";
@@ -79,7 +80,15 @@ function phone(voices) {
   }
   const fire = () => audio.play("shot");
   const send = (name) => window.dispatchEvent(new Event(name));
-  return { sessions, controls, audio, visible, fire, send };
+  return {
+    sessions,
+    controls,
+    audio,
+    visible,
+    fire,
+    send,
+    doc: window.document,
+  };
 }
 
 test("all 30 lines are reachable, without repeating the last shout", () => {
@@ -100,7 +109,7 @@ test("all 30 lines are reachable, without repeating the last shout", () => {
 
 test("ordinary impacts trigger speech, gold impacts, misses and reloads do not", async () => {
   const track = {};
-  const { audio, sessions, visible } = phone(Promise.resolve(track));
+  const { audio, sessions, visible } = phone({ nuns: Promise.resolve(track) });
   const shouts = () =>
     sessions.flatMap((s) =>
       s.sources.filter((source) => source.buffer === track),
@@ -148,7 +157,7 @@ test("a delayed voice download cannot start speech after pausing", async () => {
   const waiting = new Promise((resolve) => {
     finish = resolve;
   });
-  const { audio, sessions } = phone(waiting);
+  const { audio, sessions } = phone({ nuns: waiting });
   audio.play("impact");
   audio.stopVoice();
   finish({});
@@ -267,4 +276,100 @@ test("mute survives app switching and restoring from the page cache", () => {
   assert.equal(sessions.length, 1);
   audio.toggle();
   assert.equal(sessions[1].notes, 1);
+});
+
+test("the crossing plays just the assigned Take B clip and respects mute and pause", async () => {
+  const priest = { duration: 1.87 },
+    boy = { duration: 1 },
+    nuns = { duration: 60 };
+  const { audio, sessions } = phone({ priest, boy, nuns });
+  audio.play("impact", 0.075, null);
+  await Promise.resolve();
+  for (const role of ["priest", "boy"]) {
+    audio.play("impact", 0.075, role);
+    await Promise.resolve();
+  }
+  const sources = sessions[0].sources.filter((s) => s.offset !== undefined);
+  assert.deepEqual(
+    sources.map((s) => s.buffer),
+    [priest, boy],
+  );
+  assert.deepEqual(
+    sources.map((s) => s.duration),
+    [1.87, 1],
+  );
+  assert.ok(sources[0].node.stopped);
+  audio.stopVoice();
+  assert.ok(sources[1].node.stopped);
+  audio.toggle();
+  audio.play("impact", 0.075, "boy");
+  await Promise.resolve();
+  assert.equal(sessions[0].sources.length, 5);
+});
+
+test("the pause speaker keeps the audio state across mouse capture and drag fallback", () => {
+  const { doc, controls, sessions, audio, fire } = phone();
+  const canvas = { ownerDocument: doc };
+  const nav = {},
+    hint = {},
+    attributes = {};
+  const title = {
+    append(button) {
+      button.parentElement = this;
+    },
+  };
+  const pause = {
+    parentElement: nav,
+    before(button) {
+      button.parentElement = nav;
+    },
+  };
+  const setAttribute = (key, value) => {
+    attributes[key] = value;
+  };
+  const sound = Object.assign(new EventTarget(), {
+    parentElement: nav,
+    setAttribute,
+    querySelector: (selector) => selector === "use" && { setAttribute },
+  });
+  doc.getElementById = (id) => ({ sound, pause, "pause-hint": hint })[id];
+  doc.querySelector = (selector) => selector === "#menu .game-title" && title;
+  const setPaused = setupPlayControls(canvas, controls.signal, audio.toggle);
+  function capture(element) {
+    doc.pointerLockElement = element;
+    doc.dispatchEvent(new Event("pointerlockchange"));
+  }
+
+  assert.equal(nav.hidden, false);
+  assert.equal(hint.hidden, true);
+  capture(canvas);
+  assert.equal(hint.hidden, false);
+  assert.equal(nav.hidden, true);
+  setPaused(true);
+  capture(null);
+  assert.equal(hint.hidden, true);
+  assert.equal(nav.hidden, true);
+  assert.equal(sound.parentElement, title);
+  sound.dispatchEvent(new Event("click"));
+  assert.deepEqual(attributes, { "aria-pressed": "false", href: "#silent" });
+  setPaused(false);
+  capture(canvas);
+  assert.equal(hint.hidden, false);
+  assert.equal(sound.parentElement, nav);
+  fire();
+  assert.equal(sessions.length, 0);
+
+  capture(null);
+  setPaused(true);
+  sound.dispatchEvent(new Event("click"));
+  assert.deepEqual(attributes, { "aria-pressed": "true", href: "#audio" });
+  setPaused(false);
+  assert.equal(hint.hidden, true);
+  assert.equal(nav.hidden, false);
+  assert.equal(sound.parentElement, nav);
+  fire();
+  assert.equal(sessions[0].sources.length, 1);
+  controls.abort();
+  capture(canvas);
+  assert.equal(hint.hidden, true);
 });

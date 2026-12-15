@@ -37,37 +37,54 @@ export function mouseCapture(canvas, signal, { aim, fire, pause, failed }) {
   const doc = canvas.ownerDocument;
   const locked = () => doc.pointerLockElement === canvas;
   const supported = !!(canvas.requestPointerLock && doc.exitPointerLock);
-  let requested = false;
+  let request;
+  const playing = () => request && !request.ready && locked();
 
   function release() {
-    requested = false;
+    request = null;
     if (locked()) doc.exitPointerLock();
   }
-  function reject() {
-    if (!requested || locked()) return;
-    requested = false;
-    failed();
+  function reject(attempt) {
+    if (!attempt || request !== attempt || locked()) return;
+    request = null;
+    attempt.denied();
   }
-  function capture() {
-    if (!supported || requested || locked()) return;
-    requested = true;
+  function capture(ready, denied = failed) {
+    if (!supported || request || signal.aborted) return;
+    if (locked()) return denied();
+    const attempt = { ready, denied };
+    request = attempt;
     try {
       // Some browsers report the result only through document events.
-      canvas.requestPointerLock()?.catch(reject);
+      canvas.requestPointerLock()?.catch(() => reject(attempt));
     } catch {
-      reject();
+      reject(attempt);
     }
   }
-  doc.addEventListener("pointerlockerror", reject, { signal });
+  doc.addEventListener("pointerlockerror", () => reject(request), { signal });
   doc.addEventListener(
     "pointerlockchange",
     () => {
-      // The browser can release the pointer before it delivers the first
-      // change event. Consult the current lock instead of counting events.
-      if (locked() && !requested) release();
-      else if (!locked() && requested) {
-        requested = false;
+      const attempt = request;
+      if (!attempt) {
+        if (locked()) release();
+        return;
+      }
+      if (!locked()) {
+        // A lost grant during resume leaves the same menu open.
+        if (attempt.ready) return reject(attempt);
+        request = null;
         pause();
+      } else if (attempt.ready) {
+        // Escape can undo a new grant before the browser paints a frame.
+        // Keep play frozen until the mouse is still captured on that frame.
+        doc.defaultView.requestAnimationFrame(() => {
+          if (request !== attempt || !attempt.ready) return;
+          if (!locked()) return reject(attempt);
+          const ready = attempt.ready;
+          attempt.ready = null;
+          ready();
+        });
       }
     },
     { signal },
@@ -75,7 +92,7 @@ export function mouseCapture(canvas, signal, { aim, fire, pause, failed }) {
   doc.addEventListener(
     "mousemove",
     (event) => {
-      if (requested && locked() && (event.movementX || event.movementY))
+      if (playing() && (event.movementX || event.movementY))
         aim(event.movementX, event.movementY);
     },
     { signal },
@@ -83,7 +100,7 @@ export function mouseCapture(canvas, signal, { aim, fire, pause, failed }) {
   canvas.addEventListener(
     "mousedown",
     (event) => {
-      if (requested && locked() && event.button === 0) fire();
+      if (playing() && event.button === 0) fire();
     },
     { signal },
   );
@@ -100,19 +117,25 @@ export function setupMouse(
   const help = doc.getElementById("pc-help");
   const play = doc.getElementById("mouse-play");
   const manual = doc.getElementById("manual");
+  const resumeButton = doc.getElementById("resume");
   const description = doc.getElementById("mouse-aim");
   const sensitivity = setupSensitivity(doc, signal);
   let useLock = false;
-  function dragMode() {
-    useLock = false;
-    description.textContent = ui.mouseDrag;
+  function setMouseMode(enabled) {
+    useLock = enabled;
+    description.textContent = enabled ? ui.mouseAim : ui.mouseDrag;
+    resumeButton.textContent = enabled ? ui.clickToResume : ui.resume;
+    // Repeated Escape presses must not dismiss a mouse session's dialog.
+    doc
+      .getElementById("menu")
+      .setAttribute("closedby", enabled ? "none" : "closerequest");
   }
   const lock = mouseCapture(canvas, signal, {
     aim: (x, y) => aim(x, y, sensitivity()),
     fire,
     pause,
     failed() {
-      dragMode();
+      setMouseMode(false);
       notify(ui.mouseFallback, 5000);
     },
   });
@@ -123,21 +146,21 @@ export function setupMouse(
   help.hidden = false;
   play.hidden = !lock.supported;
   (lock.supported ? play : manual).autofocus = true;
-  doc.getElementById("resume").autofocus = true;
+  resumeButton.autofocus = true;
   if (!lock.supported) {
-    dragMode();
+    setMouseMode(false);
     manual.textContent = ui.play;
   }
 
-  function resume() {
-    if (useLock) lock.capture();
+  function resume(ready) {
+    if (!useLock) return ready();
+    lock.capture(ready, () => resumeButton.focus({ preventScroll: true }));
   }
   function start(button) {
     // Reuse the same slider on pause, including its current value and focus behavior.
     doc.querySelector("#intro [data-copy=controls]").replaceWith(help);
-    if (button === play) useLock = true;
-    else dragMode();
-    resume();
+    setMouseMode(button === play);
+    if (useLock) lock.capture();
   }
   return {
     play,

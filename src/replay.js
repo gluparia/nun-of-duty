@@ -5,6 +5,7 @@ import {
   step,
   canHit,
   hit,
+  hitHostage,
   reloadSeconds,
   rulesVersion,
 } from "./round.js";
@@ -13,7 +14,14 @@ export const boundary = 0,
   miss = 1,
   body = 2,
   head = 3,
-  refill = 4;
+  refill = 4,
+  hostage = 5;
+
+export function contactAction(contact) {
+  if (!contact) return miss;
+  if (contact.hostage) return hostage;
+  return contact.headshot ? head : body;
+}
 export const batchSize = 512;
 const jamChance = 0.2;
 
@@ -43,8 +51,10 @@ export function simulation(
       s.reload = reloadSeconds;
       return true;
     }
-    if (type !== miss && type !== body && type !== head) return false;
-    if (type !== miss) {
+    if (type === hostage) {
+      if (!hitHostage(s)) return false;
+    } else if (type !== miss) {
+      if (type !== body && type !== head) return false;
       // A blocked body hit is still a valid contact and consumes one shot.
       if (!canHit(s)) return false;
       hit(s, type === head, random);

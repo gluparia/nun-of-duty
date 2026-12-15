@@ -46,6 +46,21 @@ test("hits spray from the impact, with more droplets on fatal headshots", () => 
   assert.equal(mist.geometry.drawRange.count, 0);
 });
 
+test("droplets start on the surface even for an impact close to the ground", () => {
+  const fx = createBlood(null);
+  const point = new Vector3(0.28, 0.06, -3.7);
+  fx.sprinkle(point, false, 0.72, 0);
+  fx.update(0);
+  const drops = fx.group.children[0];
+  const matrix = new Matrix4();
+  assert.ok(drops.count > 0);
+  for (let i = 0; i < drops.count; i++) {
+    drops.getMatrixAt(i, matrix);
+    const origin = new Vector3().setFromMatrixPosition(matrix);
+    assert.ok(origin.distanceTo(point) < 1e-6);
+  }
+});
+
 test("rapid hits reuse a bounded pool and clearing removes the old spray", () => {
   const blood = createBlood(null);
   const [drops] = blood.group.children;

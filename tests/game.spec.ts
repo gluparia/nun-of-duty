@@ -84,6 +84,7 @@ test("portrait pauses play and landscape fills the viewport and restores WebGL",
   await chooseManual(page);
   await expect(page.locator("#ammo .empty")).toHaveCount(0);
   await expect(page.locator("#fire")).toHaveCount(0);
+  await expect(page.locator("#pause-hint")).toBeHidden();
   await page.locator("#sound").click();
   await page.mouse.move(80, 130);
   await page.mouse.down();
@@ -110,6 +111,11 @@ test("portrait pauses play and landscape fills the viewport and restores WebGL",
   await expect(page.locator("#menu .game-title")).toBeVisible();
   await expect(page.locator("#menu img")).toHaveJSProperty("naturalWidth", 192);
   await expect(page.locator("#menu img")).toBeVisible();
+  const speaker = page.locator("#menu #sound");
+  await expect(speaker).toBeVisible();
+  await expect(speaker).toHaveAttribute("aria-pressed", "false");
+  await speaker.click();
+  await expect(speaker).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: info.outputPath("pause.png"), scale: "css" });
   await page.evaluate(() => {
     Reflect.deleteProperty(document, "hidden");
@@ -120,6 +126,11 @@ test("portrait pauses play and landscape fills the viewport and restores WebGL",
   await rotate(page, false);
   await expect(page.getByRole("dialog")).toContainText("Paused");
   await page.locator("#restart").click();
+  await expect(page.locator("#hud #sound")).toBeVisible();
+  await expect(page.locator("#hud #sound")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(page.locator("#guide")).toBeHidden();
   await expect(page.locator("#ammo .empty")).toHaveCount(0);
   const ext = await canvas.evaluateHandle((c: HTMLCanvasElement) =>
@@ -334,6 +345,11 @@ test("motion starts only after the player selects Enable tilt", async ({
   await expect(html).toHaveAttribute("data-motion-requested", "1");
   await expect(page.locator("#ammo .empty")).toHaveCount(0);
   await expect(page.locator("#tilt")).toHaveCount(0);
+  // Keep the pointer down through calibration and the first turn. Motion
+  // must keep working both before and after the drag threshold.
+  const position = { x: 53, y: 115 };
+  await page.mouse.move(position.x, position.y);
+  await page.mouse.down();
   await page.evaluate(() => {
     const orient = (alpha: number, beta: number) =>
       window.dispatchEvent(
@@ -354,6 +370,27 @@ test("motion starts only after the player selects Enable tilt", async ({
       }),
     );
   });
+  // Cancel a small rightward drag with an equal turn of the phone. A
+  // dropped reading or a lost drag correction will leave the target.
+  const width = 40;
+  await page.mouse.move(position.x + width, position.y);
+  const size = landscape(page);
+  const turn =
+    (width * fieldOfView(size.width / size.height)) / size.height / 1.2;
+  const updateTilt = () =>
+    page.evaluate((degrees) => {
+      window.dispatchEvent(
+        Object.assign(new Event("deviceorientation"), {
+          alpha: (354 + degrees) % 360,
+          beta: 73,
+          gamma: 0,
+        }),
+      );
+    }, turn);
+  await updateTilt();
+  await page.mouse.up();
+  await updateTilt();
+  await expect(page.locator("#ammo .empty")).toHaveCount(0);
   // Let the camera settle after the turn.
   await page.clock.fastForward(350);
   await page.clock.fastForward(200);
@@ -368,7 +405,6 @@ test("motion starts only after the player selects Enable tilt", async ({
   });
   expect(offset).toBeLessThan(1);
   const playfield = page.locator("canvas");
-  const position = { x: 53, y: 115 };
   if (info.project.use.hasTouch) await playfield.tap({ position });
   else await playfield.click({ position });
   await page.clock.fastForward(180);
@@ -495,7 +531,7 @@ test("a headshot stops a charge and three contacts end a run", async ({
     scale: "css",
   });
   await page.clock.fastForward(1090);
-  // At 30 seconds the last regular nun has 350 ms left before she retreats.
+  // The seeded priest enters at 25.5 s. His crossing ends at 32.635 s.
   const canvas = page.locator("canvas");
   for (let i = 0; i < 4; i++) await page.clock.fastForward(6000);
   await page.clock.fastForward(4400);
@@ -504,7 +540,9 @@ test("a headshot stops a charge and three contacts end a run", async ({
   await page.clock.fastForward(100);
   await expect(canvas).not.toHaveAttribute("data-travel", /.+/);
   await expect(page.locator("#reticle")).toBeVisible();
-  await page.clock.fastForward(350);
+  await page.clock.fastForward(2600);
+  await expect(canvas).not.toHaveAttribute("data-travel", /.+/);
+  await page.clock.fastForward(36);
   await expect(canvas).toHaveAttribute("data-travel", "front");
   await page.clock.fastForward(2100);
   await expect(page.locator("#reticle")).toBeHidden();
@@ -519,7 +557,7 @@ test("a headshot stops a charge and three contacts end a run", async ({
   await expect(canvas).toHaveAttribute("data-place", "front");
   await expect(canvas).not.toHaveAttribute("data-travel", /.+/);
   await page.clock.fastForward(3100);
-  await expect(page.locator("#health")).toHaveText("3 / 3");
+  await expect(page.locator("#health")).toHaveText("8 / 8");
   await page.screenshot({ path: info.outputPath("charge.png"), scale: "css" });
   await rotate(page, true);
   await page.clock.fastForward(30000);
@@ -528,7 +566,7 @@ test("a headshot stops a charge and three contacts end a run", async ({
   await expect(hearts).toHaveCount(3);
   await expect(page.locator("#health")).toBeVisible();
   await expect(page.locator("#ammo .empty")).toHaveCount(1);
-  await page.clock.fastForward(900);
+  await page.clock.fastForward(3300);
   await expect(hearts).toHaveCount(2);
 
   async function waitForContacts(count: number) {

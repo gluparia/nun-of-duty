@@ -33,9 +33,17 @@ export const lines = [
   ["Diabolus animam tuam devoret!", 54.1549, 2.1235],
 ];
 
-export async function loadVoices() {
+export function loadVoices() {
+  return {
+    nuns: decode(new URL("./cast/curses.mp3", import.meta.url)),
+    priest: decode(new URL("./cast/Priest-B.wav", import.meta.url)),
+    boy: decode(new URL("./cast/Boy-B.wav", import.meta.url)),
+  };
+}
+
+async function decode(url) {
   try {
-    const res = await fetch(new URL("./cast/curses.mp3", import.meta.url));
+    const res = await fetch(url);
     if (!res.ok) return null;
     const bytes = await res.arrayBuffer();
     // Decode independently of the output session. An app switch can replace
@@ -54,7 +62,7 @@ export function chooseLine(previous, random = Math.random) {
   return index < previous ? index : index + 1;
 }
 
-export function voicePlayer(track) {
+export function voicePlayer(tracks) {
   let previous = -1;
   let playing;
   let request = 0;
@@ -69,7 +77,8 @@ export function voicePlayer(track) {
     playing = undefined;
   }
 
-  async function shout(audio, bus) {
+  async function shout(audio, bus, speaker = "nuns") {
+    const track = tracks?.[speaker];
     if (!track) return;
     stop();
     const current = request;
@@ -78,8 +87,12 @@ export function voicePlayer(track) {
     if (!buffer || current !== request || audio.state === "closed") return;
     // Drop an old request on a slow first download.
     if (audio.currentTime - when > 0.7) return;
-    previous = chooseLine(previous);
-    const [, offset, duration] = lines[previous];
+    let offset = 0,
+      duration = buffer.duration;
+    if (speaker === "nuns") {
+      previous = chooseLine(previous);
+      [, offset, duration] = lines[previous];
+    }
     const source = audio.createBufferSource();
     const volume = audio.createGain();
     source.buffer = buffer;

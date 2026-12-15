@@ -109,7 +109,7 @@ export function garden(world) {
   }
   for (const side of [-1, 1]) {
     // The path widens as it bends around the fountain to the gate.
-    box(g, "#719143", side * 8.34, 0.013, -4.3, 11.24, 0.022, 11.6);
+    box(g, "#719143", side * 8.34, 0.013, -2.05, 11.24, 0.022, 16.1);
     box(g, "#719143", side * 9.3, 0.013, -13.55, 9.32, 0.022, 6.92);
     const wall = -1.95 + side * 9.54;
     box(path, stone, wall, 0.81, -0.1, 15.54, 1.62, 0.22);
@@ -179,6 +179,12 @@ export function garden(world) {
       bush(g, x, 1.29, z, 0.57, 0.18, 0.47, roses, 18);
     }
     bush(g, side * 8.5, 0, -6, 1.2, 1.3, 14, null, 116);
+  }
+  // Wrap the garden border around the two sides of the entry path.
+  for (const side of [-1, 1]) {
+    bush(g, side * 8.5, 0, 4.4, 1.2, 1.3, 7, null, 50);
+    for (let i = 0; i < 10; i++)
+      cypress(g, side * rand(9.7, 13), i * 1.22, rand(4.2, 7.6));
   }
   const spray = fountain(world);
   const count = 126;

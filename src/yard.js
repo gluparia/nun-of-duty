@@ -169,10 +169,11 @@ function bouquet(g, x, z) {
     ball(g, "#efa353", a, y, b + 0.045, 0.017);
   }
 }
+const path = (z) =>
+  -(Math.max(0, -z - 5) ** 1.13) * 0.38 + 0.26 * Math.sin(z * 0.8);
+
 function ground(g) {
   box(g, "#354557", 0, -0.11, -12, 80, 0.2, 68);
-  const path = (z) =>
-    -(Math.max(0, -z - 5) ** 1.13) * 0.38 + 0.26 * Math.sin(z * 0.8);
   for (let z = -1; z > -13.3; z -= 0.48) {
     for (let j = -2; j <= 2; j++) {
       const x = path(z) + j * 0.71 + rand(-0.114, 0.114);
@@ -191,10 +192,14 @@ function ground(g) {
       slab.rotation.y = rand(-0.36, 0.36);
     }
   }
+  grass(g, -13.2, -0.3, 6300);
+}
+
+function grass(g, start, end, count) {
   const pts = [],
     idx = [];
-  for (let i = 0; i < 6300; i++) {
-    const z = rand(-13.2, -0.3),
+  for (let i = 0; i < count; i++) {
+    const z = rand(start, end),
       x = rand(-11, 11);
     if (Math.abs(x - path(z)) < rand(1.23, 1.94)) continue;
     if (rand() < 0.14)
@@ -385,6 +390,12 @@ export function yard(scene) {
       }
     }
   }
+  // Add the rear strip last to preserve the seeded layout in front.
+  grass(g, -0.3, 3.4, 1150);
+  for (const side of [-1, 1]) {
+    grave(g, side * 5.1, 1.1, 0.86, 0);
+    grave(g, side * 6.8, 2.7, 0.94, 2);
+  }
   const mesh = bake(g);
   scene.add(mesh);
   for (let i = 0; i < 16; i++) {
@@ -428,7 +439,15 @@ export function corridor(mesh) {
       minZ = Math.min(z, minZ);
       maxZ = Math.max(z, maxZ);
     }
-    if (minX < 4 && maxX > -4 && minY < 3 && maxZ > -11 && minZ < 0)
+    // Include the near graves and lamp posts along the full crossing.
+    const halfWidth = maxZ > -5 ? 7.5 : 4;
+    if (
+      minX < halfWidth &&
+      maxX > -halfWidth &&
+      minY < 3 &&
+      maxZ > -11 &&
+      minZ < 0
+    )
       subset.push(index[i], index[i + 1], index[i + 2]);
   }
   geometry.setAttribute("position", positions);

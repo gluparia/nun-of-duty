@@ -1,6 +1,7 @@
 import * as T from "three";
 
 const capacity = 1024;
+const ground = 0.04;
 const up = new T.Vector3(0, 1, 0);
 const red = new T.Color("#c10417");
 const green = new T.Color("#55d525");
@@ -61,7 +62,7 @@ export function createBlood(soft) {
     return drop;
   }
 
-  // Intermittent, short arcs from the actual resting wound. Retain the age
+  // Intermittent, short arcs from the impact point. Retain the age
   // of each pulse when more than one is emitted in the same rendered frame.
   function sprinkle(point, zombie, strength, age) {
     const color = zombie ? green : red;
@@ -71,7 +72,7 @@ export function createBlood(soft) {
       const drop = droplet();
       drop.cloud = false;
       drop.origin.copy(point);
-      drop.origin.y = Math.max(0.1, point.y);
+      drop.origin.y = Math.max(ground, point.y);
       const arc = a + 1.2 * (random() - 0.5);
       const speed = (0.57 + random() * 1.14) * (0.52 + 0.48 * strength);
       drop.velocity.set(
@@ -154,7 +155,7 @@ export function createBlood(soft) {
         .copy(drop.origin)
         .addScaledVector(drop.velocity, distance);
       p.y -= (gravity * (t - distance)) / drop.drag;
-      if (p.y < 0.04) {
+      if (p.y < ground) {
         drop.life = 0;
         continue;
       }

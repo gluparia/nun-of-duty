@@ -206,8 +206,10 @@ export function nave(world) {
     tube(g, c, 0, 7.25, z, r, r, 0.16, 48).rotation.x = 1.571;
   glow(scene, 0, 7.25, -19.8, 11, "#d08bff", 0.47);
   for (const side of [-1, 1]) {
-    box(g, stone, side * 7.6, 6, -9, 0.4, 12, 27);
-    for (let i = 0; i < 6; i++) {
+    // Continue each aisle past the camera. Leave the entry door clear.
+    box(g, stone, side * 7.6, 6, -8.5, 0.4, 12, 28);
+    box(g, stone, side * 5, 6, 5.3, 5.2, 12, 0.4);
+    for (let i = -1; i < 6; i++) {
       const z = -1.5 - i * 3.77;
       column(g, side * 3.84, z, 6.4, 0.44, columns, sandstone);
       column(g, side * 7.12, z, 7.8, 0.36, columns, sandstone);
@@ -235,7 +237,7 @@ export function nave(world) {
         box(wall, brass, j * 0.62, 4.89, 0.19, 0.045, 4.77, 0.05);
       for (const y of [2.5, 4.12, 5.67, 7.18])
         box(wall, dark, 0, y, 0.16, 2.5, 0.063, 0.13);
-      if (side > 0 && i < 4) rays.push(shaft(scene, side, z - 2.1));
+      if (side > 0 && i >= 0 && i < 4) rays.push(shaft(scene, side, z - 2.1));
       box(g, vault, side * 3.84, 10.6, z - 1.9, 0.41, 2.8, 3.86);
       if (side > 0) {
         arcade(g, 0, 6.27, z, 3.82, 0.34, 0.4, sandstone, 1.31);

@@ -107,6 +107,16 @@ nav {
   right: 0;
   gap: 12px;
 }
+#pause-hint:not([hidden]) {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--small);
+  max-width: calc(45% - 46px);
+  font-size: clamp(15px, 2.4vh, 19px);
+}
 #fullscreen:not(.expanded) path:last-child,
 #fullscreen.expanded path:first-child {
   display: none;
@@ -261,6 +271,17 @@ i.empty {
 #reticle.lock svg {
   color: #ff413a;
 }
+#reticle.protect svg {
+  color: #6ae6ff;
+}
+#reticle.protect::after {
+  content: "";
+  position: absolute;
+  inset: 48% 20%;
+  background: #6ae6ff;
+  box-shadow: 0 1px 2px #000;
+  transform: rotate(-45deg);
+}
 #reticle.head svg {
   color: #ffda75;
   filter: drop-shadow(0 1px 2px black) drop-shadow(0 0 4px #ffac27);
@@ -292,6 +313,10 @@ i.empty {
 #earned {
   font: 700 27px Cinzel;
   color: var(--gold);
+}
+#reward.penalty,
+#reward.penalty #earned {
+  color: #ff7265;
 }
 #bonus {
   display: block;
@@ -1248,8 +1273,10 @@ dialog button:focus-visible {
   padding: 18px 0;
   border-block: 1px solid #efca8338;
 }
-.pc-keys kbd {
+.pc-keys kbd,
+#pause-hint kbd {
   box-sizing: border-box;
+  flex-shrink: 0;
   width: 42px;
   padding: 3px;
   text-align: center;
@@ -1365,4 +1392,25 @@ dialog button:focus-visible {
   #guide .sensitivity {
     grid-column: 1 / -1;
   }
+}
+
+/* Keep the speaker beside the pause title, clear of the game controls. */
+#menu:not(.with-scores) .game-title {
+  position: relative;
+  min-height: var(--small);
+  padding-inline: calc(var(--small) + 4px);
+}
+#menu #summary #sound {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  width: var(--small);
+  height: var(--small);
+  min-height: 0;
+  margin: 0;
+  border-radius: 50%;
+}
+#menu.with-scores #summary #sound {
+  display: none;
 }

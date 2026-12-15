@@ -42,6 +42,12 @@ test("PC aiming, shortcuts, pause, mouse release and drag fallback", async ({
     )
     .toBeTruthy();
   const captured = await locked();
+  const hint = page.locator("#pause-hint");
+  const sound = page.locator("#sound");
+  await expect(hint).toHaveText("ESC to pause");
+  await expect(hint).toBeVisible({ visible: captured });
+  await expect(sound).toBeVisible({ visible: !captured });
+  await expect(page.locator("#pause")).toBeVisible({ visible: !captured });
   if (!captured) {
     // The headless WebKit port rejects lock even after a trusted click.
     expect(browserName).toBe("webkit");
@@ -83,6 +89,16 @@ test("PC aiming, shortcuts, pause, mouse release and drag fallback", async ({
   await page.keyboard.press("Escape");
   await expect(menu).toBeVisible();
   await expect.poll(locked).toBeFalsy();
+  await expect(hint).toBeHidden();
+  const resume = page.locator("#resume");
+  await expect(resume).toHaveText(captured ? "Click to resume" : "Resume");
+  await expect(menu.locator("#sound")).toBeVisible();
+  await sound.click();
+  await expect(sound.locator("use")).toHaveAttribute("href", "#silent");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("m");
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await sound.click();
   await expect(slider).toHaveValue("105");
   await slider.press("ArrowLeft");
   await expect(slider).toHaveValue("100");
@@ -99,17 +115,48 @@ test("PC aiming, shortcuts, pause, mouse release and drag fallback", async ({
     await expect(page.locator("#score-list bdi")).toHaveText(["Iris"]);
   await page.locator('[data-mode="all"]').click();
   await expect(selected).toHaveText("All");
-  await page.locator("#show-scores").click();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeVisible();
+  await expect(page.locator("#scoreboard")).toBeHidden();
   await page.locator("#show-scores").click();
   await expect(selected).toHaveText(captured ? "Mouse" : "Drag");
-  await page.locator("#resume").click();
+  async function finishMouseResume() {
+    // The paused test clock must advance one frame after the lock event.
+    await expect
+      .poll(async () => {
+        await page.clock.fastForward(24);
+        return (await locked()) && !(await menu.isVisible());
+      })
+      .toBeTruthy();
+  }
+  await resume.click();
+  if (captured) await finishMouseResume();
   await expect(menu).toBeHidden();
+  await expect(hint).toBeVisible({ visible: captured });
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
   if (captured) {
-    await expect.poll(locked).toBeTruthy();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeVisible();
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await expect(resume).toHaveText("Click to resume");
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("Escape");
+      await page.clock.fastForward(50);
+      await expect(menu).toBeVisible();
+      await expect.poll(locked).toBeFalsy();
+    }
+    await resume.click();
+    await finishMouseResume();
+    await expect(hint).toBeVisible();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("m");
     await page.evaluate(() => document.exitPointerLock());
     await expect(menu).toBeVisible();
     await page.locator("#restart").click();
-    await expect.poll(locked).toBeTruthy();
+    await finishMouseResume();
+    await expect(hint).toBeVisible();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
   }
   await page.keyboard.press("Space");
   await expect(used).toHaveCount(1);

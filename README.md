@@ -34,9 +34,25 @@ Zombies start at 2–10 hit points. Each of the first eight walks adds one hit p
 
 ## Golden Nun
 
-On the first return to the cemetery, the Golden Nun becomes available. Each appearance from then on has a 5% chance of being golden. If a zombie was due, it waits for the next non-gold appearance. The Golden Nun moves from side to side. She retreats without taking a heart. Her health uses the zombie range for the current stage. After she leaves cover, you have one second per starting hit point plus 0.95 seconds for each reload needed from a full magazine. For example, she stays out for 7.95 seconds with 7 hit points and 19.90 seconds with 18. Damage does not shorten this time. She then retreats.
+On the first return to the cemetery, the Golden Nun becomes available. Each appearance from then on has a 5% chance of being golden. If a zombie was due, it waits for the next ordinary appearance. The Golden Nun moves from side to side. She retreats without taking a heart. Her health uses the zombie range for the current stage. After she leaves cover, you have one second per starting hit point plus 0.95 seconds for each reload needed from a full magazine. For example, she stays out for 7.95 seconds with 7 hit points and 19.90 seconds with 18. Damage does not shorten this time. She then retreats.
 
 A body hit makes a metallic sound and uses ammunition. It causes no damage and does not count as a miss. Each headshot removes exactly one hit point. The final headshot earns a total of 8× the rounded time-based score. For example, a base score of 50 earns 400 points. She disappears in a flash of gold without blood or a fallen body.
+
+## Priest and hostage
+
+Each appearance has a 4% chance of a crossing, starting in the cemetery. Each direction gets 2%. The pair start at 1.85 metres per second. A full crossing in the first scene takes 7.14 seconds. The opening encounter starts closer to the centre and takes 4.78 seconds.
+
+After each scene change, the priest and boy walk faster. Their crossing time decreases at the same rate as a zombie’s charge time. Their speed approaches 2.57 metres per second across repeated loops. A new game resets their speed. The scene waits for an active crossing to finish. If they leave unchallenged, the player keeps the same score and hearts.
+
+The priest crouches behind the boy and holds the back of his striped shirt. The nearest visible surface determines who is hit. A blue slash across the reticle warns that the boy is in front. A direct hit on him ends the encounter and subtracts four times the rounded base score. A miss follows the usual rules.
+
+The priest starts with 2–10 hit points. Each of the first eight walks adds one point, just as it does for a zombie. A body hit removes one point. A headshot removes two (60%), three (30%) or four (10%). His remaining health appears above his head. Either finishing hit saves the boy and earns four times the rounded base score. At two seconds the score changes by +200 or −200. The total can go below zero. Each encounter scores once.
+
+The priest bleeds red when hit. Only a fatal headshot on the priest triggers the head burst. When he dies, he releases the shirt and falls as the boy runs away. The priest says [Deus puer violatus](src/cast/Priest-B.wav).
+
+If the boy takes a direct hit, he says [Deo canis](src/cast/Boy-B.wav). The new recording uses the synthetic voice settings from take B. Small red drops start at the point of impact and follow the same surface as his knees bend and he falls onto his side. The priest releases the shirt and runs away. Both outcomes use independent copies of the [walking models](src/crossing.js) for the [fall and escape](src/rescue.js), so the next encounter can start on schedule.
+
+Replay version 7 distinguishes a hit on the boy from a hit on the priest’s body. Version 9 applies the change in speed to both the animation and the crossing deadline. Earlier signed sessions retain their original timing, hit and scoring rules.
 
 ## High scores
 
@@ -76,11 +92,13 @@ The crosshair turns red over the body and gold over the head. For ordinary nuns 
 
 ## Controls
 
-Play in landscape. A portrait view stops the game and shows the rotation prompt. Return to landscape to continue. If the browser released your mouse, click **Resume**.
+Play in landscape. The crosshair stays in the center. With mouse, drag or tilt, you can turn about 63° to each side. A portrait view stops the game and shows the rotation prompt. Return to landscape to continue. If the browser released your mouse, select **Click to resume**.
+
+The speaker button in the pause menu turns sound on or off. The setting stays in effect when you resume.
 
 ### PC
 
-Select **Play with mouse** to capture the pointer. Move the mouse without holding a button. The camera moves under the fixed crosshair. Mouse capture uses the [Pointer Lock API](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_Lock_API). A mouse movement changes the view on the next frame. The scoring rules are the same for all input methods.
+Select **Play with mouse** to capture the pointer. During mouse aiming, **ESC to pause** replaces the buttons in the upper right. Press **Esc** to release the mouse and open the pause menu. Move the mouse without holding a button. The camera moves under the fixed crosshair. Mouse capture uses the [Pointer Lock API](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_Lock_API). A mouse movement changes the view on the next frame. The scoring rules are the same for all input methods.
 
 | Action | Control |
 | --- | --- |
@@ -93,14 +111,18 @@ Select **Play with mouse** to capture the pointer. Move the mouse without holdin
 
 Adjust **Mouse sensitivity** before play or on the pause screen. The range is 25% to 200%. The default is 100%. The browser stores your setting on this device when local storage is available.
 
-Click **Resume** to capture the pointer again. Some browsers release the mouse when you leave full screen. The game pauses when capture ends. If the browser blocks capture, drag to aim and click to fire. You can also select **Drag only** at startup. Releasing a drag does not fire.
+In mouse mode, select **Click to resume** to return to play. The game stays paused until the browser captures the mouse. Pressing **Esc** again leaves the pause menu open. On the scores panel, **Esc** returns to the pause menu.
+
+Some browsers release the mouse when you leave full screen. The game pauses when capture ends. If the browser blocks capture at startup, drag to aim and click to fire. You can also select **Drag only** at startup. Releasing a drag does not fire.
 
 ### Phones and tablets
 
 - The controls guide opens once per page load in landscape. Choose **Enable tilt** to aim by moving your phone. Allow access to the accelerometer if the browser asks. The game requests permission directly from that button.
 - Choose **Drag only** to play without motion access. This can make aiming harder. If you deny permission, you can still drag. Reload the page to choose again.
 - Hold the phone comfortably as you grant access. Turn left or right like a camera and tip up or down. The scene moves under the centered crosshair and stays in place when you stop. Pause and resume to use a new hand position for the current view.
-- Drag on the touchscreen to aim. Tap anywhere on the playfield to fire at the centered crosshair. Releasing a drag won't fire. The playfield cancels native touch gestures so rapid taps can fire individually without requesting page zoom. The menu, score filters and name field keep their normal touch behavior.
+- With tilt enabled, keep a finger on the playfield and move the phone to aim. Drag at the same time for fine adjustments. The correction stays in effect when you lift your finger. These games count as **Tilt** on the scoreboard.
+- Tap anywhere on the playfield to fire at the centered crosshair. While you drag with one finger, tap with a second finger to fire. You can repeat the taps and keep aiming with the first finger. Lifting the aiming finger does not fire a second shot. This works with **Drag only** and **Enable tilt**.
+- The [playfield controls](src/playfield.js) track each finger separately. They cancel native touch gestures to prevent page zoom. The menu, score filters and name field keep their normal touch behavior.
 - Tap the cylinder beside the ammo counter or press R to reload early. The six indicators fill in sequence, and a final click signals that the 0.95-second reload is complete. Tap pause or press Escape to pause.
 
 The browser tab, Home Screen, rotation prompt, score badge and pause menu use the same gold Charmer emblem. In Safari, tap **Share** (under **•••** on some layouts), then **Add to Home Screen**. Turn on **Open as Web App** if available and tap **Add**. Open the game from the new icon to play without Safari’s toolbars. If iOS keeps a previous icon, remove the old shortcut and add it again.

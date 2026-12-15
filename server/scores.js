@@ -168,8 +168,7 @@ export function submission(value) {
     !["tilt", "drag", "mouse"].includes(mode) ||
     !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(run) ||
     !Number.isSafeInteger(score) ||
-    score < 0 ||
-    score > 999999999
+    Math.abs(score) > 999999999
   )
     return null;
   return { run, name, score, mode };

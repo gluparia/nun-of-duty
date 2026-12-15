@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAimTracker } from "../src/aim.js";
+import { aimLimit, createAimTracker } from "../src/aim.js";
 
 const pose = (alpha, beta = 80, gamma = 0) => ({
   type: "deviceorientation",
@@ -14,6 +14,74 @@ const gravity = (x = 0, y = 9.8, z = 0) => ({
 });
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + " != " + b);
 const rad = Math.PI / 180;
+
+test("drag corrections and tilt add together across north without drifting on release", () => {
+  const tracker = createAimTracker();
+  let view = { yaw: 0, pitch: 0 };
+  const turn = (alpha, beta) => {
+    view = tracker.sample(pose(alpha, beta), 90, view.yaw, view.pitch);
+  };
+  const drag = (x, y) => {
+    view = tracker.pointer(view.yaw, view.pitch, x, y, 0.002);
+  };
+  turn(358, 80);
+  turn(2, 77);
+  drag(15, 8);
+  // The very next sensor sample must count, even between two drag events.
+  turn(5, 79);
+  close(view.yaw, 7 * rad * 1.2 - 0.03);
+  close(view.pitch, -rad - 0.016);
+  drag(-4, 2);
+  drag(1, -3);
+  for (let i = 0; i < 60; i++) {
+    assert.equal(tracker.sample(gravity(), 90, view.yaw, view.pitch), null);
+    turn(5, 79);
+    close(view.yaw, 7 * rad * 1.2 - 0.024);
+    close(view.pitch, -rad - 0.014);
+  }
+  turn(358, 80);
+  close(view.yaw, -0.024);
+  close(view.pitch, -0.014);
+});
+
+test("gravity and drag work together before orientation takes over", () => {
+  const tracker = createAimTracker();
+  const start = tracker.pointer(0, 0, -12, 5, 0.002);
+  const neutral = gravity(9.8, 0, 0);
+  tracker.sample(neutral, 90, start.yaw, start.pitch);
+  const lean = tracker.sample(gravity(9.7, -1, 1), 90, start.yaw, start.pitch);
+  const drag = tracker.pointer(lean.yaw, lean.pitch, 11, 9, 0.002);
+  const back = tracker.sample(neutral, 90, drag.yaw, drag.pitch);
+  close(back.yaw, start.yaw - 0.022);
+  close(back.pitch, start.pitch - 0.018);
+  const calibrated = tracker.sample(pose(10), 90, back.yaw, back.pitch);
+  close(calibrated.yaw, back.yaw);
+  close(calibrated.pitch, back.pitch);
+  tracker.reset();
+  const resumed = tracker.sample(pose(42, 74), 90, 0, 0);
+  assert.deepEqual(resumed, { yaw: 0, pitch: 0, moved: false });
+});
+
+test("dragging inward at a tilt limit keeps the correction on the next reading", () => {
+  for (const sign of [1, -1]) {
+    const tracker = createAimTracker();
+    tracker.sample(pose(0), 0, 0, 0);
+    const extreme = pose(sign * 70, 80 - sign * 25);
+    const edge = tracker.sample(extreme, 0, 0, 0);
+    close(edge.yaw, sign * aimLimit);
+    close(edge.pitch, sign === 1 ? -0.31 : 0.19);
+    const drag = tracker.pointer(
+      edge.yaw,
+      edge.pitch,
+      sign * 8,
+      -sign * 8,
+      0.002,
+    );
+    const steady = tracker.sample(extreme, 0, drag.yaw, drag.pitch);
+    close(steady.yaw, edge.yaw - sign * 0.016);
+    close(steady.pitch, edge.pitch + sign * 0.016);
+  }
+});
 
 test("turning right across zero holds aim despite stationary gravity and repeated samples", () => {
   const tracker = createAimTracker();

@@ -3,6 +3,21 @@ import { Euler, MathUtils, Vector3 } from "three";
 const radians = Math.PI / 180;
 const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
+// The crossing reaches about 59 degrees from the forward view. Leave a
+// small margin for the actor's movement at both ends of the path.
+export const aimLimit = 1.1;
+
+function clampAim(yaw, pitch) {
+  return {
+    yaw: MathUtils.clamp(yaw, -aimLimit, aimLimit),
+    pitch: MathUtils.clamp(pitch, -0.31, 0.19),
+  };
+}
+
+export function pointerAim(yaw, pitch, dx, dy, radiansPerPixel) {
+  return clampAim(yaw - dx * radiansPerPixel, pitch - dy * radiansPerPixel);
+}
+
 export function createAimTracker() {
   const rotation = new Euler();
   const forward = new Vector3();
@@ -52,8 +67,10 @@ export function createAimTracker() {
   }
 
   function offset(dx, dy) {
-    const yaw = MathUtils.clamp(base.yaw + dx, -0.38, 0.38);
-    const pitch = MathUtils.clamp(base.pitch + dy, -0.31, 0.19);
+    // Remember the sensor contribution before clamping at the view limits.
+    base.tiltYaw = dx;
+    base.tiltPitch = dy;
+    const { yaw, pitch } = clampAim(base.yaw + dx, base.pitch + dy);
     return {
       yaw,
       pitch,
@@ -64,6 +81,16 @@ export function createAimTracker() {
   return {
     reset() {
       base = null;
+    },
+    pointer(yaw, pitch, dx, dy, radiansPerPixel) {
+      const next = pointerAim(yaw, pitch, dx, dy, radiansPerPixel);
+      // Shift the reference only on the axes the player adjusted. Repeating
+      // the last sensor reading must preserve the drag, even at a limit.
+      if (base) {
+        if (dx) base.yaw = next.yaw - base.tiltYaw;
+        if (dy) base.pitch = next.pitch - base.tiltPitch;
+      }
+      return next;
     },
     sample(event, screenDegrees, yaw, pitch) {
       const angle = screenDegrees * radians;

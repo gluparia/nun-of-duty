@@ -15,7 +15,7 @@ import { court, walk, throughDoor } from "../src/walk.js";
 const random = () => 0.5;
 test("at 30 seconds the final nun completes her retreat without a replacement", () => {
   assert.equal(sceneSeconds, 30);
-  const lateZombie = () => 0.99;
+  const lateZombie = () => 0.95;
   const s = round(lateZombie);
   step(s, 60, lateZombie);
   assert.equal(s.sceneElapsed, 0);

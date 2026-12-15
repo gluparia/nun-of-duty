@@ -2,9 +2,10 @@ import { gameAudio } from "./audio.js";
 import { createHomeTip } from "./home-screen.js";
 import { setupFullscreen } from "./fullscreen.js";
 import { setupScores, startSession } from "./scores.js";
-import { ui } from "./ui.js";
+import { setupMenuEscape, setupPlayControls, ui } from "./ui.js";
 import { magazine } from "./magazine.js";
 import { createAimTracker } from "./aim.js";
+import { setupPlayfield } from "./playfield.js";
 import { setupMouse } from "./mouse.js";
 import { desktopControls, setupControls } from "./motion.js";
 import { report, cast, voices, initialSession } from "./start.js";
@@ -18,7 +19,8 @@ import { createBlood } from "./blood.js";
 import { createRadiance } from "./radiance.js";
 import { createFalls } from "./fall.js";
 import { pose, reloadSeconds } from "./round";
-import { record, body, head, miss, refill } from "./replay.js";
+import { record, contactAction, refill } from "./replay.js";
+import { createRescues } from "./rescue.js";
 import { soft, rand } from "./model";
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector("canvas");
@@ -34,7 +36,6 @@ let game = record(initialSession),
   aimX = 0,
   aimY = 0,
   kick = 0,
-  drag = null,
   tilt = false,
   contact = null,
   timeout;
@@ -52,7 +53,8 @@ const shade = shadow(players);
 const blood = createBlood(soft);
 const falls = createFalls(shadow, blood);
 const gold = createRadiance();
-players.add(blood.group, falls.group, gold.group);
+const rescues = createRescues(blood);
+players.add(blood.group, falls.group, gold.group, rescues.group);
 const { actor } = cast;
 cast.select(s.nun);
 players.add(actor, ...cast.lights);
@@ -75,7 +77,7 @@ const specks = new T.Points(
 players.add(specks);
 const ray = new T.Raycaster(),
   center = new T.Vector2();
-const clamp = T.MathUtils.clamp;
+const reticle = $("reticle");
 const view = createRenderer(canvas, camera, () => {
   orient();
   draw(0);
@@ -92,7 +94,10 @@ function target() {
   return ray.intersectObject(places.cover, false).length === 0 ? contact : null;
 }
 function hud() {
-  $("score").textContent = String(s.score).padStart(6, "0");
+  $("score").textContent =
+    s.score < 0
+      ? "−" + String(-s.score).padStart(5, "0")
+      : String(s.score).padStart(6, "0");
   const hearts = $("hearts");
   hearts.setAttribute("aria-label", ui.hearts(s.hearts));
   Array.from(hearts.children).forEach((el, i) =>
@@ -136,12 +141,18 @@ function reload() {
 function reward(points, headshot, damage) {
   const el = $("reward");
   for (const animation of el.getAnimations()) animation.cancel();
-  $("bonus").textContent = s.nun.golden
-    ? ui.goldKill
-    : headshot
-      ? ui.headshot
-      : "";
-  $("earned").textContent = points ? "+" + points : "";
+  el.classList.toggle("penalty", points < 0);
+  $("bonus").textContent = s.nun.priest
+    ? s.nun.rescued
+      ? ui.rescued
+      : ui.lost
+    : s.nun.golden
+      ? ui.goldKill
+      : headshot
+        ? ui.headshot
+        : "";
+  $("earned").textContent =
+    points < 0 ? "−" + Math.abs(points) : points ? "+" + points : "";
   // Keep nonlethal feedback below the reticle, clear of the health counter.
   if (!points) $("bonus").textContent = ui.damage(damage);
   el.animate(
@@ -166,15 +177,21 @@ function shoot() {
   s.running = true;
   const before = s.nun.remaining,
     previousScore = s.score;
-  if (!game.act(!contact ? miss : contact.headshot ? head : body)) return;
+  if (!game.act(contactAction(contact))) return;
   if (s.reload > reloadSeconds) message(ui.jammed, reloadSeconds * 1000);
   kick = 0.038;
-  $("reticle").firstElementChild.animate([{ scale: 1.22 }, { scale: 1 }], 180);
+  reticle.firstElementChild.animate([{ scale: 1.22 }, { scale: 1 }], 180);
   play("shot");
   // Use exactly the result displayed by the most recently rendered frame.
   if (contact) {
     const points = s.score - previousScore;
-    if (s.nun.golden) {
+    if (s.nun.priest) {
+      if (!contact.hostage) blood.spray(contact.point, false, s.fatalHeadshot);
+      if (points) rescues.start(cast.current, pose(s), contact);
+      // Only a resolved encounter plays one of the two voice clips.
+      const voice = !points ? null : contact.hostage ? "boy" : "priest";
+      play(contact.headshot ? "critical" : "impact", 0.075, voice);
+    } else if (s.nun.golden) {
       gold.start(points ? actor.position : contact.point, !!points);
       play(points ? "radiance" : "clang", 0.075);
       if (!contact.headshot) message(ui.goldHint, 850);
@@ -185,7 +202,7 @@ function shoot() {
     if (points || contact.headshot)
       reward(points, contact.headshot, before - s.nun.remaining);
     if (points) {
-      if (!s.nun.golden)
+      if (!s.nun.golden && !s.nun.priest)
         falls.start(
           cast.current,
           actor,
@@ -199,41 +216,40 @@ function shoot() {
   hud();
 }
 $("reload").onclick = reload;
-$("sound").onclick = () => {
-  const muted = toggle();
-  $("sound").setAttribute("aria-pressed", String(!muted));
-  $("sound").firstElementChild.firstElementChild.setAttribute(
-    "href",
-    muted ? "#silent" : "#audio",
-  );
-};
+const setControlsPaused = setupPlayControls(canvas, controls.signal, toggle);
 const menu = $("menu");
 const scores = setupScores(menu, controls.signal);
 function pause() {
   if (s.paused) return;
   stopVoice();
   s.paused = true;
+  setControlsPaused(true);
   mouse?.release();
-  drag = null;
+  playfield.reset();
   menu.querySelector("h1").textContent = s.hearts ? ui.paused : ui.gameOver;
   $("result").textContent = ui.score + "  " + s.score;
   $("resume").hidden = !s.hearts;
   $("restart").textContent = s.hearts ? ui.restart : ui.again;
   scores.open(s.hearts === 0, game, mouse?.mode ?? (tilt ? "tilt" : "drag"));
-  if (!portrait()) menu.showModal();
+  if (!portrait() && !menu.open) menu.showModal();
 }
 function resume() {
-  if (!s.hearts || portrait()) return;
+  if (!s.paused || !s.hearts || portrait() || document.hidden) return;
+  if (mouse) mouse.resume(continuePlay);
+  else continuePlay();
+}
+function continuePlay() {
+  if (portrait() || document.hidden) {
+    mouse?.release();
+    return;
+  }
   tracker.reset();
   s.paused = false;
   scores.close();
   menu.close();
-  mouse?.resume();
+  setControlsPaused(false);
 }
-menu.oncancel = (e) => {
-  e.preventDefault();
-  if (!scores.back()) resume();
-};
+setupMenuEscape(menu, controls.signal, { mouse, scores, resume });
 $("pause").onclick = pause;
 $("resume").onclick = resume;
 $("restart").onclick = async () => {
@@ -242,6 +258,7 @@ $("restart").onclick = async () => {
   $("restart").disabled = false;
   if (!s.paused || controls.signal.aborted || portrait()) return;
   falls.clear();
+  rescues.clear();
   blood.clear();
   gold.clear();
   places.restart();
@@ -253,63 +270,31 @@ $("restart").onclick = async () => {
       animation.cancel();
   pitch = yaw = aimX = aimY = kick = 0;
   hud();
+  // A restarted game also waits for mouse capture, including after game over.
+  pause();
   resume();
   draw(0);
 };
 listen(document, "visibilitychange", () => {
-  if (document.hidden && s.running) pause();
+  if (!document.hidden) return;
+  playfield.reset();
+  if (s.paused) mouse?.release();
+  else if (s.running) pause();
 });
-// Pointer Events handle both firing and dragging. Cancel the browser's
-// parallel gesture handling on the playfield only, including WebKit zoom.
-function preventPlayfieldGesture(event) {
-  if (event.cancelable) event.preventDefault();
-}
-for (const type of [
-  "touchstart",
-  "touchmove",
-  "touchend",
-  "gesturestart",
-  "dblclick",
-])
-  canvas.addEventListener(type, preventPlayfieldGesture, {
-    passive: false,
-    signal: controls.signal,
-  });
-
-// A small amount of finger motion is normal during a tap. Once a drag
-// starts, lifting the pointer must never fire, even back at the origin.
-listen(canvas, "pointerdown", (e) => {
-  if (blocked() || mouse?.locked() || drag || e.button !== 0) return;
-  canvas.setPointerCapture(e.pointerId);
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
-});
-listen(canvas, "pointermove", (e) => {
-  if (blocked() || drag?.id !== e.pointerId) return;
-  const dx = e.clientX - drag.x,
-    dy = e.clientY - drag.y;
-  if (!drag.moved && Math.hypot(dx, dy) < 7) return;
-  drag.moved = true;
-  drag.x = e.clientX;
-  drag.y = e.clientY;
-  aimBy(dx, dy, e.pointerType === "mouse" && mouse ? mouse.sensitivity() : 1);
+const playfield = setupPlayfield(canvas, controls.signal, {
+  blocked: () => blocked() || mouse?.locked(),
+  aim: (dx, dy, type) =>
+    aimBy(dx, dy, type === "mouse" && mouse ? mouse.sensitivity() : 1),
+  fire: shoot,
 });
 function aimBy(dx, dy, sensitivity) {
   if (blocked()) return;
   const k = (camera.fov * Math.PI * sensitivity) / 180 / canvas.clientHeight;
-  aimX = clamp(aimX - dx * k, -0.38, 0.38);
-  aimY = clamp(aimY - dy * k, -0.31, 0.19);
-  tracker.reset();
+  const next = tracker.pointer(aimX, aimY, dx, dy, k);
+  aimX = next.yaw;
+  aimY = next.pitch;
   s.running = true;
 }
-function endDrag(e) {
-  if (drag?.id !== e.pointerId) return;
-  const tap =
-    !drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7;
-  drag = null;
-  if (tap && e.type === "pointerup") shoot();
-}
-for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
-  listen(canvas, event, endDrag);
 listen(window, "keydown", (e) => {
   if (
     e.repeat ||
@@ -326,6 +311,7 @@ listen(window, "keydown", (e) => {
     pause();
     return;
   }
+  if (desktop && s.hearts && e.code === "KeyM") $("sound").click();
   if (s.paused) return;
   if (e.code === "Space") {
     if (e.target === $("fullscreen")) return;
@@ -334,10 +320,9 @@ listen(window, "keydown", (e) => {
   }
   if (e.code === "KeyR") reload();
   if (desktop && e.code === "KeyF") fullscreen?.();
-  if (desktop && e.code === "KeyM") $("sound").click();
 });
 function aimWithMotion(e) {
-  if (drag || blocked()) return;
+  if (blocked()) return;
   const result = tracker.sample(
     e,
     screen.orientation?.angle ?? window.orientation ?? 0,
@@ -363,12 +348,13 @@ function draw(dt) {
     place = s.place;
   game.tick(dt);
   if (s.travel && !canvas.dataset.travel) {
-    drag = null;
+    playfield.reset();
     aimX = yaw;
     aimY = pitch;
   }
   if (place !== s.place) {
     falls.clear();
+    rescues.clear();
     blood.clear();
     gold.clear();
     pitch = yaw = aimX = aimY = kick = 0;
@@ -381,42 +367,48 @@ function draw(dt) {
     hud();
   } else if (loading) updateMagazine(s);
   falls.update(dt);
+  rescues.update(dt);
   blood.update(dt);
   gold.update(dt);
   const pos = pose(s);
   cast.update(pos, clock, s.flinch, s.nun.zombie);
-  shade.visible = pos.visible;
+  shade.visible = pos.visible && !s.nun.priest;
   shade.position.set(pos.x, 0.049, pos.z);
   specks.position.y = 0.36 * Math.sin(clock * 0.67);
   specks.position.x = 0.46 * Math.sin(clock * 0.35);
-  const f = mouse?.locked() ? 1 : 1 - Math.exp(-dt * (tilt && !drag ? 10 : 26));
+  const response = tilt && !playfield.dragging ? 10 : 26;
+  const f = mouse?.locked() ? 1 : 1 - Math.exp(-dt * response);
   pitch += (aimY - pitch) * f;
   yaw += (aimX - yaw) * f;
   places.render(s, clock, yaw, pitch + kick);
   kick *= Math.exp(-dt * 19);
   const projected = actor.position.clone();
-  projected.y += cast.top + 0.11;
+  if (s.nun.priest && pos.visible) {
+    cast.current.priestHead.localToWorld(projected.set(0, 0.35, 0));
+  } else projected.y += cast.top + 0.11;
   projected.project(camera);
   const screenX = projected.x;
   const health = $("health");
   const active = !s.travel && actor.visible && !s.fall;
   health.hidden =
     !active ||
-    !(s.nun.zombie || s.nun.golden) ||
+    !(s.nun.zombie || s.nun.golden || s.nun.priest) ||
     pos.y < -0.1 ||
     Math.abs(screenX) > 1;
   if (!health.hidden) {
     health.classList.toggle("golden", s.nun.golden);
     health.style.left = "clamp(36px, " + (screenX + 1) * 50 + "%, 100% - 36px)";
-    health.style.top = "max(88px, " + (1 - projected.y) * 50 + "%)";
+    const minTop = s.nun.priest ? "max(130px, 14vh + 64px)" : "88px";
+    health.style.top = "max(" + minTop + ", " + (1 - projected.y) * 50 + "%)";
     const label = s.nun.remaining + " / " + s.nun.maxHits;
     if (health.textContent !== label) health.textContent = label;
   }
   $("direction").hidden = !active || Math.abs(screenX) < 1;
   $("direction").classList.toggle("left", screenX < 0);
   contact = target();
-  $("reticle").classList.toggle("lock", !!contact);
-  $("reticle").classList.toggle("head", !!contact?.headshot);
+  reticle.classList.toggle("lock", !!contact && !contact.hostage);
+  reticle.classList.toggle("protect", !!contact?.hostage);
+  reticle.classList.toggle("head", !!contact?.headshot);
   if (!s.hearts) pause();
 }
 const loop = createLoop(draw, (fps) => {
@@ -427,7 +419,6 @@ function cleanup() {
   clearTimeout(timeout);
   for (const button of document.querySelectorAll("button"))
     button.onclick = null;
-  menu.oncancel = null;
   places.dispose();
   releaseTree(players, new Set([soft, ...cast.textures]));
   view.dispose();
@@ -445,19 +436,20 @@ function orient() {
   const orientation = portrait() ? "portrait" : "landscape";
   if (canvas.dataset.orientation !== orientation) {
     canvas.dataset.orientation = orientation;
-    drag = null;
+    playfield.reset();
     tracker.reset();
     aimX = yaw;
     aimY = pitch;
     if (portrait()) {
-      if (mouse?.locked()) pause();
+      if (s.paused) mouse?.release();
+      else if (mouse?.locked()) pause();
       stopVoice();
       menu.close();
     } else if (s.paused && !menu.open) menu.showModal();
   }
   // Toolbars can finish resizing after the orientation change. Never
   // interrupt a run or an in-progress gesture to display the tip.
-  updateHomeTip(!s.running && !s.paused && !drag && !portrait());
+  updateHomeTip(!s.running && !s.paused && !playfield.active && !portrait());
   updateGuide(!portrait() && !homeTip.open && !s.paused);
 }
 listen(window, "resize", orient);

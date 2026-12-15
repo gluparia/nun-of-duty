@@ -3,6 +3,7 @@ import { setupFullscreen } from "./fullscreen.js";
 import { setupScores, startSession } from "./scores.js";
 import { setupMenuEscape, setupPlayControls, ui } from "./ui.js";
 import { magazine } from "./magazine.js";
+import { rosaryView } from "./rosary/view.js";
 import { createAimTracker } from "./aim.js";
 import { setupPlayfield } from "./playfield.js";
 import { setupMouse } from "./mouse.js";
@@ -83,6 +84,10 @@ const view = createRenderer(canvas, camera, () => {
 });
 const { renderer } = view;
 const places = journey(renderer, camera, players, cast.rim);
+const rosary = rosaryView(
+  renderer,
+  matchMedia("(prefers-reduced-motion: reduce)"),
+);
 function target() {
   if (s.travel || s.fall || !actor.visible) return null;
   ray.setFromCamera(center, camera);
@@ -177,6 +182,7 @@ function shoot() {
   const before = s.nun.remaining,
     previousScore = s.score;
   if (!game.act(contactAction(contact))) return;
+  rosary.shot(clock);
   if (s.reload > reloadSeconds) message(ui.jammed, reloadSeconds * 1000);
   kick = 0.038;
   reticle.firstElementChild.animate([{ scale: 1.22 }, { scale: 1 }], 180);
@@ -261,6 +267,7 @@ $("restart").onclick = async () => {
   blood.clear();
   gold.clear();
   places.restart();
+  rosary.reset();
   game = record(session);
   s = game.s;
   cast.select(s.nun);
@@ -380,6 +387,7 @@ function draw(dt) {
   pitch += (aimY - pitch) * f;
   yaw += (aimX - yaw) * f;
   places.render(s, clock, yaw, pitch + kick);
+  rosary.render(s, clock, camera.aspect);
   kick *= Math.exp(-dt * 19);
   const projected = actor.position.clone();
   if (s.nun.priest && pos.visible) {
@@ -419,6 +427,7 @@ function cleanup() {
   for (const button of document.querySelectorAll("button"))
     button.onclick = null;
   places.dispose();
+  rosary.dispose();
   releaseTree(players, new Set([soft, ...cast.textures]));
   view.dispose();
 }

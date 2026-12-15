@@ -44,6 +44,10 @@ canvas:active {
   opacity: 0;
 }
 #shade {
+  /* Keep the foreground hand lit while retaining contrast under the HUD. */
+  mask-image:
+    linear-gradient(black 70%, #0005 98%),
+    linear-gradient(90deg, black 39%, transparent 60%, transparent 90%, black);
   background:
     radial-gradient(
       ellipse at center,

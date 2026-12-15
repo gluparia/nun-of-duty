@@ -144,6 +144,10 @@ Use Node 24 LTS and npm 11. From this checkout, run `npm ci` then `npm run dev`.
 
 The TypeScript renderer, animation loop and lifecycle modules manage pixel density, elapsed time, visibility, WebGL recovery and teardown. The JavaScript game modules build the scene and map motion and pointer events to the camera. The round simulation is independent of the renderer. The HUD and pause menu use HTML so that touch controls size independently of the drawing buffer.
 
+The [Rosary model](src/rosary) uses a separate 3D camera in the lower right. The renderer clears depth after the world pass, so the scenery cannot cut through the hand. Only the world camera and the character meshes participate in aiming. The prop has four opaque meshes and shares a material across the engraved metal, glove and beads. The colour of the reflections changes at each location.
+
+The hand jolts during a jam. The enamel glows red and a wisp of smoke rises. During a reload the wrist turns, the pendant swings and the gold ornament rotates with the six indicators. Both sequences use the game clock. Reduce Motion suppresses the swing, recoil, smoke and flash. The camera lowers the model during a walk.
+
 Two reusable skeletons animate fallen bodies separately from the live target. They share the costume geometry and textures to limit memory use. Each fall lasts 0.9 seconds, followed by one second at rest and a 0.23-second fade. Two slots cover the overlap with the existing 1.12-second spawn delay. The animation follows the simulation clock and clears on restart or arrival at a new location.
 
 Motion aiming uses the direction of the rear camera derived from device orientation. Heading and elevation are relative to the initial pose. Returning to landscape recalibrates the tracker at the current view. When starting nearly flat, the screen's top edge supplies a stable direction instead. If the browser supplies only gravity, lean sideways to aim horizontally. Gravity alone cannot measure turning left or right. Once a valid orientation arrives, gravity readings no longer affect aim.

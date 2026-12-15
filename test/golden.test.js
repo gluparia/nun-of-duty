@@ -87,7 +87,7 @@ test("gold sidesteps, pauses and retreats safely after the spawn window closes",
   assert.equal(s.score, 0);
 });
 
-test("a blocked contact uses ammo, each headshot removes one, the kill pays 4× once", () => {
+test("a blocked contact uses ammo, each headshot removes one, the kill pays 8× once", () => {
   const s = arrive();
   const game = simulation(1, s);
   assert.equal(game.action(body), false);
@@ -105,7 +105,7 @@ test("a blocked contact uses ammo, each headshot removes one, the kill pays 4× 
     assert.equal(s.nun.remaining, i);
     assert.equal(game.seed, 1);
     if (i) assert.equal(s.score, 0);
-    else assert.equal(s.score, 4 * killPoints(s.age, false));
+    else assert.equal(s.score, 8 * killPoints(s.age, false));
   }
   assert.equal(s.travel.destination, 1);
   assert.equal(hit(s, true), 0);
@@ -145,7 +145,7 @@ test("18 one-second headshots and two reloads fit with the scene closed", () => 
     assert.ok(game.action(head));
   }
   assert.equal(s.travel.destination, 4);
-  assert.equal(s.score, 4 * killPoints(s.age, false));
+  assert.equal(s.score, 8 * killPoints(s.age, false));
 });
 
 test("signed version 3 continuations keep the shorter Golden Nun deadline", () => {
@@ -157,4 +157,20 @@ test("signed version 3 continuations keep the shorter Golden Nun deadline", () =
   assert.equal(s.travel, null);
   old.advance(1);
   assert.equal(s.travel.destination, 1);
+});
+
+test("the Golden Nun pays 8× the rounded base while earlier runs keep 4×", () => {
+  for (const [version, expected] of [
+    [3, 268],
+    [4, 268],
+    [5, 536],
+  ]) {
+    const s = arrive(5, 0, 0, version);
+    s.age = 1;
+    s.nun.remaining = 1;
+    assert.equal(hit(s, true), expected);
+    assert.equal(s.score, expected);
+  }
+  assert.equal(killPoints(1, true, true), 536);
+  assert.equal(killPoints(1, true), 134);
 });

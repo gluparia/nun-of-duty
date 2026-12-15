@@ -154,3 +154,11 @@ test("the tip stays dismissed when storage is blocked and never interrupts play"
   assert.equal(dialog.open, false);
   assert.equal(dismissals, 1);
 });
+
+test("English and Italian show 8× for gold in the rules and the reward", () => {
+  for (const language of [labels.en, labels.it]) {
+    assert.match(language.rules, /×8/);
+    assert.match(language.goldKill, /×8$/);
+    assert.match(language.headshot, /×2$/);
+  }
+});

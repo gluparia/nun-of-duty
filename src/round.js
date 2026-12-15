@@ -7,7 +7,8 @@ export const route = [
   { id: "garden", title: "Garden", time: "Afternoon" },
   { id: "town", title: "Town", time: "Dusk" },
 ];
-export const rulesVersion = 4;
+export const rulesVersion = 5;
+export const goldenMultiplier = 8;
 export const sceneSeconds = 30;
 export const travelSeconds = 4.4;
 export const reloadSeconds = 0.95;
@@ -92,9 +93,16 @@ function appearance(random, previous, stage = 0, allowGold = false) {
   };
 }
 
-export function killPoints(seconds, headshot, golden = false) {
+export function killPoints(
+  seconds,
+  headshot,
+  golden = false,
+  version = rulesVersion,
+) {
   const base = Math.round(100 / (1 + Math.round(seconds * 1e6) / 2e6));
-  return base * (golden ? 4 : headshot ? 2 : 1);
+  // Earlier signed games keep their original Golden Nun reward.
+  if (golden) return base * (version >= 5 ? goldenMultiplier : 4);
+  return headshot ? base * 2 : base;
 }
 
 function headshotDamage(roll) {
@@ -115,7 +123,7 @@ export function hit(s, headshot = false, random = Math.random) {
     s.flinch = 0.22;
     return 0;
   }
-  const points = killPoints(s.age, headshot, s.nun.golden);
+  const points = killPoints(s.age, headshot, s.nun.golden, s.version);
   s.score += points;
   s.fall = 0.001;
   s.fatalHeadshot = headshot;

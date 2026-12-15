@@ -1,3 +1,5 @@
+import { goldenMultiplier } from "./round.js";
+
 export function languageFor(nav) {
   const choices = nav?.languages?.length ? nav.languages : [nav?.language];
   for (const locale of choices) {
@@ -47,12 +49,11 @@ export const labels = {
     unavailable: "Scores unavailable.",
     empty: "No scores yet.",
     back: "Back",
-    rules:
-      "Stop zombies to keep your hearts. Faster kills earn more. Headshots deal 2–4 damage and score ×2. Golden Nuns take 1 per headshot and score ×4.",
+    rules: `Stop zombies to keep your hearts. Faster kills earn more. Headshots deal 2–4 damage and score ×2. Golden Nuns take 1 per headshot and score ×${goldenMultiplier}.`,
     controls:
       "Drag or tilt to aim. Tap or press Space to fire. Tap the cylinder or press R to reload.",
     headshot: "Headshot ×2",
-    goldKill: "Golden Nun ×4",
+    goldKill: `Golden Nun ×${goldenMultiplier}`,
     goldHint: "Aim for the head",
     damage: (amount) => "Headshot · " + amount + " damage",
     aim: "Move your phone to aim",
@@ -131,12 +132,11 @@ export const labels = {
     unavailable: "Classifica non disponibile.",
     empty: "Nessun punteggio.",
     back: "Indietro",
-    rules:
-      "Ferma le zombie per salvare i cuori. Più sei veloce, più punti ottieni. I colpi alla testa infliggono 2–4 danni (punti ×2) o 1 danno alle suore d’oro (punti ×4).",
+    rules: `Ferma le zombie per salvare i cuori. Più sei veloce, più punti ottieni. I colpi alla testa infliggono 2–4 danni (punti ×2) o 1 danno alle suore d’oro (punti ×${goldenMultiplier}).`,
     controls:
       "Trascina o inclina per mirare. Tocca o premi Spazio per sparare. Tocca il tamburo o premi R per ricaricare.",
     headshot: "Colpo alla testa ×2",
-    goldKill: "Suora d’oro ×4",
+    goldKill: `Suora d’oro ×${goldenMultiplier}`,
     goldHint: "Mira alla testa",
     damage: (amount) =>
       "Colpo alla testa · " + amount + (amount === 1 ? " danno" : " danni"),

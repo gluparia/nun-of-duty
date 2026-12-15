@@ -191,7 +191,7 @@ test("invalid events, a second kill on the same target and action during reload 
     assert.equal(await service.validate({ token, events }), null);
 });
 
-test("the server reproduces gold contacts and fourfold points, and rejects a changed hit", async () => {
+test("the server reproduces gold contacts and 8× points, and rejects a changed hit", async () => {
   const { service, replay } = fixture(3);
   const game = record(await service.start());
   const { s } = game;
@@ -216,7 +216,7 @@ test("the server reproduces gold contacts and fourfold points, and rejects a cha
     const score = s.score;
     assert.ok(game.act(head));
     if (s.nun.golden && s.fall) {
-      assert.equal(s.score - score, 4 * killPoints(s.age, false));
+      assert.equal(s.score - score, 8 * killPoints(s.age, false));
       won = true;
     }
   }

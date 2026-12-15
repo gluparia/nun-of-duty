@@ -36,7 +36,7 @@ Zombies start at 2–10 hit points. Each of the first eight walks adds one hit p
 
 On the first return to the cemetery, the Golden Nun becomes available. Each appearance from then on has a 5% chance of being golden. If a zombie was due, it waits for the next non-gold appearance. The Golden Nun moves from side to side. She retreats without taking a heart. Her health uses the zombie range for the current stage. After she leaves cover, you have one second per starting hit point plus 0.95 seconds for each reload needed from a full magazine. For example, she stays out for 7.95 seconds with 7 hit points and 19.90 seconds with 18. Damage does not shorten this time. She then retreats.
 
-A body hit makes a metallic sound and uses ammunition. It causes no damage and does not count as a miss. Each headshot removes exactly one hit point. The last one earns four times the rounded time-based score, with no additional headshot multiplier. She disappears in a flash of gold without blood or a fallen body.
+A body hit makes a metallic sound and uses ammunition. It causes no damage and does not count as a miss. Each headshot removes exactly one hit point. The final headshot earns a total of 8× the rounded time-based score. For example, a base score of 50 earns 400 points. She disappears in a flash of gold without blood or a fallen body.
 
 ## High scores
 
@@ -58,7 +58,7 @@ The filters share one top 50. All shows each qualifying control mode separately 
 
 The score service issues a signed game ID, start time and random seed at the start of each game. If the service is unavailable, you can play without saving a score. Start a new game after reconnecting.
 
-The browser records shots, reloads and changes in the game state in memory. It sends these events only when you save. The service uses the same game rules and random seed to reproduce jam decisions, reload times, appearances, damage, ammunition, movement between locations and the loss of all three hearts. Signed sessions from before the change keep their original reload and appearance rules. It checks the elapsed time against its clock and calculates the points again. It rejects an incorrect total or an incomplete game. Pauses and time spent on menus earn no extra points.
+The browser records shots, reloads and changes in the game state in memory. It sends these events only when you save. The service uses the same game rules and random seed to reproduce jam decisions, reload times, appearances, damage, ammunition, movement between locations and the loss of all three hearts. Signed sessions from before the change keep their original reload, appearance and scoring rules. It checks the elapsed time against its clock and calculates the points again. It rejects an incorrect total or an incomplete game. Pauses and time spent on menus earn no extra points.
 
 Each request carries up to 512 events. For longer games, the service signs the intermediate state and returns it to the browser. Only the final request needs leaderboard storage. A retry cannot extend a score’s lifetime or restore a replaced entry. The server keeps a used game ID until its ticket expires, 30 days after issue. It does not store the event log.
 

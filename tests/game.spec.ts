@@ -267,7 +267,9 @@ test.describe("Italian interface", () => {
       const guide = page.locator("#guide");
       await expect(guide).toContainText("accelerometro");
       const lines = guide.getByRole("listitem");
-      await expect(lines.nth(2)).toHaveText("Tocca ovunque per sparare.");
+      await expect(lines.nth(2)).toHaveText(
+        "Tocca ovunque per sparare. Mentre trascini, tocca con un altro dito.",
+      );
       await expect(lines.nth(3)).toHaveText("Tocca il tamburo per ricaricare.");
       expect(
         await guide.evaluate((el) => el.scrollHeight <= el.clientHeight),

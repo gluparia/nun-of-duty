@@ -217,6 +217,9 @@ test("the server reproduces gold contacts and 8× points, and rejects a changed 
     assert.ok(game.act(head));
     if (s.nun.golden && s.fall) {
       assert.equal(s.score - score, 8 * killPoints(s.age, false));
+      assert.ok(s.goldenAmmo);
+      for (let n = 0; n < 6; n++) assert.ok(game.act(miss));
+      assert.equal(s.reload, 0.95);
       won = true;
     }
   }

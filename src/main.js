@@ -199,7 +199,8 @@ function shoot() {
     } else if (s.nun.golden) {
       gold.start(points ? actor.position : contact.point, !!points);
       play(points ? "radiance" : "clang", 0.075);
-      if (!contact.headshot) message(ui.goldHint, 850);
+      if (points) message(ui.goldReward, 1400);
+      else if (!contact.headshot) message(ui.goldHint, 850);
     } else {
       blood.spray(contact.point, s.nun.zombie, s.fatalHeadshot);
       play(contact.headshot ? "critical" : "impact", 0.075);

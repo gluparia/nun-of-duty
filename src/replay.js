@@ -47,7 +47,7 @@ export function simulation(
   function action(type) {
     if (!s.hearts || s.paused || s.travel || s.reload) return false;
     if (type === refill) {
-      if (s.ammo === 6) return false;
+      if (s.goldenAmmo || s.ammo === 6) return false;
       s.reload = reloadSeconds;
       return true;
     }
@@ -57,14 +57,23 @@ export function simulation(
       if (type !== body && type !== head) return false;
       // A blocked body hit is still a valid contact and consumes one shot.
       if (!canHit(s)) return false;
-      hit(s, type === head, random);
+      const points = hit(s, type === head, random);
+      // Replace the cylinder after resolving the shot. Even the last round
+      // can earn a fresh six without starting an ordinary reload.
+      if (points && s.nun.golden && version >= 10) {
+        s.ammo = 6;
+        s.goldenAmmo = true;
+        s.misses = 0;
+        return true;
+      }
     }
     if (!--s.ammo) s.reload = reloadSeconds;
     // Each miss after the first gets a new roll until the next reload.
-    if (type === miss && version >= 3) {
+    if (type === miss && !s.goldenAmmo && version >= 3) {
       s.misses++;
       if (s.misses > 1 && random() < jamChance) s.reload = 2 * reloadSeconds;
     }
+    if (!s.ammo) s.goldenAmmo = false;
     return true;
   }
   return {

@@ -41,6 +41,7 @@ const fragmentShader = `
   uniform sampler2D grain;
   uniform vec3 skylight;
   uniform float flash, alarm, sweep, glint;
+  uniform float blessing;
   float spot(vec3 a, vec3 b, float sharpness) {
     return pow(max(dot(a,normalize(b)),0.),sharpness);
   }
@@ -88,6 +89,17 @@ const fragmentShader = `
       c+=.42*shine*shine+skylight*spot(r,vec3(-.3,.72,.68),23.);
       if(materialId>4.5) c+=alarm*vec3(.93,.11,.032);
     }
+    if(blessing>0.){
+      if(materialId<1.5){
+        // Keep the original engraving, with amber shadows and hot gold rims.
+        float light=dot(c,vec3(.3,.6,.1));
+        c=vec3(.28,.095,.012)+light*vec3(1.93,1.14,.18);
+        c+=smoothstep(.45,1.1,light)*vec3(.2,.42,.72);
+        c+=blessing*vec3(1.,.68,.1)*(.13+.53*edge+.09*diffuse);
+      } else {
+        c+=blessing*vec3(1.,.54,.055)*(.055+.14*rim+.075*max(n.y,0.));
+      }
+    }
     c+=flash*gold*(.11+.27*diffuse)*smoothstep(1.8,4.6,2.-local.z);
     c+=vec3(.94,.055,.014)*alarm*.32*exp(-length(local-vec3(0.,.18,1.24))*3.);
     gl_FragColor=vec4(c,1.);
@@ -103,6 +115,7 @@ export function finishes() {
     flash: { value: 0 },
     sweep: { value: 0 },
     glint: { value: 0 },
+    blessing: { value: 0 },
   };
   const material = new T.ShaderMaterial({
     uniforms,

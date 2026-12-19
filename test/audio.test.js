@@ -178,6 +178,39 @@ test("effect clips have distinct transients, bounded levels and silent tails", (
   assert.notDeepEqual(clips.clang, clips.impact);
 });
 
+test("the gold count replaces the reload control for six shots", (t) => {
+  const media = globalThis.matchMedia;
+  globalThis.matchMedia = () => ({ matches: true });
+  t.after(() => {
+    if (media) globalThis.matchMedia = media;
+    else delete globalThis.matchMedia;
+  });
+  const button = {
+    querySelector: () => ({ style: {} }),
+    querySelectorAll: () => [],
+    classList: { toggle() {} },
+    dataset: {},
+    setAttribute(name, value) {
+      this[name] = value;
+    },
+  };
+  const sounds = [];
+  const update = magazine(button, { children: [] }, (name) =>
+    sounds.push(name),
+  );
+  for (let ammo = 6; ammo > 0; ammo--) {
+    update({ reload: 0, ammo, goldenAmmo: true });
+    assert.ok(button.disabled);
+    assert.equal(button.dataset.count, String(ammo));
+    assert.ok(button["aria-label"].endsWith(String(ammo)));
+  }
+  update({ reload: 0.95, ammo: 0, goldenAmmo: false });
+  assert.equal(button.disabled, false);
+  assert.equal(button.dataset.count, "");
+  assert.ok(button.title.endsWith("(R)"));
+  assert.deepEqual(sounds, ["release"]);
+});
+
 test("the jam sounds once before the normal reload, even across a pause", (t) => {
   const media = globalThis.matchMedia;
   globalThis.matchMedia = () => ({ matches: false });

@@ -239,6 +239,34 @@ i.empty {
     0 0 12px #ffad5259,
     inset 0 0 8px #d385436e;
 }
+#reload.golden {
+  cursor: default;
+  color: #fff6b4;
+  border-color: #ffdf5a;
+  box-shadow:
+    0 0 12px #ffae26a8,
+    inset 0 0 13px #ffae266e;
+}
+#reload.golden svg {
+  display: none;
+}
+#reload.golden::after {
+  content: "✦ " attr(data-count);
+  font-size: 1.1rem;
+  text-shadow: 0 0 8px #ffad18;
+}
+#reload.golden + #ammo {
+  filter: drop-shadow(0 1px 2px #2c1600) drop-shadow(0 0 5px #ffb400);
+}
+#reload.golden + #ammo i:not(.empty) {
+  background: linear-gradient(
+    90deg,
+    #ffac09,
+    #fffef0 35%,
+    #ffef68 75%,
+    #ffa600
+  );
+}
 #cylinder {
   transform-origin: center;
 }

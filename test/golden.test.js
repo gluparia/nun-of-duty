@@ -9,7 +9,14 @@ import {
   step,
   travelSeconds,
 } from "../src/round.js";
-import { simulation, miss, body, head } from "../src/replay.js";
+import {
+  simulation,
+  miss,
+  body,
+  head,
+  refill,
+  hostage,
+} from "../src/replay.js";
 
 function arrive(stage = 5, roll = 0, life = 0, version) {
   const s = round(() => 0.5, version);
@@ -36,6 +43,93 @@ test("the first circuit excludes gold, then every location has a flat 5% chance"
     assert.equal(arrive(stage, 0.049999).nun.golden, true);
     assert.equal(arrive(stage, 0.05).nun.golden, false);
     assert.equal(arrive(stage, 0, 0, 2).nun.golden, false);
+  }
+});
+
+test("a Golden Nun kill on the last shot replaces the cylinder, except in old replays", () => {
+  for (const version of [9, 10]) {
+    const s = arrive(5, 0, 0, version);
+    const game = simulation(1, s);
+    game.advance(850);
+    s.ammo = 2;
+    s.nun.remaining = 1;
+    assert.ok(game.action(miss));
+    assert.equal(s.misses, 1);
+    assert.ok(game.action(head));
+    assert.equal(s.score, 8 * killPoints(s.age, false));
+    assert.equal(s.goldenAmmo, version === 10);
+    assert.deepEqual(
+      [s.ammo, s.reload, s.misses],
+      version === 10 ? [6, 0, 0] : [0, 0.95, 1],
+    );
+  }
+});
+
+test("six golden misses use all six rounds without jams or manual refills", () => {
+  const s = arrive();
+  const game = simulation(1, s);
+  game.advance(850);
+  s.nun.remaining = 1;
+  assert.ok(game.action(head));
+  for (let left = 6; left > 0; left--) {
+    assert.equal(s.goldenAmmo, true);
+    assert.equal(s.ammo, left);
+    assert.equal(game.action(refill), false);
+    assert.ok(game.action(miss));
+    assert.equal(game.seed, 1);
+    assert.equal(s.misses, 0);
+  }
+  assert.deepEqual([s.goldenAmmo, s.ammo, s.reload], [false, 0, 0.95]);
+  assert.equal(game.action(miss), false);
+  game.advance(950);
+  assert.equal(s.ammo, 6);
+  assert.ok(game.action(miss));
+  assert.ok(game.action(miss));
+  assert.equal(s.reload, 1.9);
+});
+
+test("gold lasts through a walk and another gold kill refreshes even the sixth shot", () => {
+  const s = arrive();
+  const game = simulation(1, s);
+  game.advance(850);
+  s.nun.remaining = 1;
+  s.sceneElapsed = 30;
+  assert.ok(game.action(head));
+  assert.ok(s.travel);
+  assert.equal(game.action(body), false);
+  game.advance(4400);
+  game.advance(850);
+  assert.equal(s.nun.golden, true);
+  assert.ok(s.nun.remaining > 1);
+  for (let n = 0; n < 5; n++) assert.ok(game.action(miss));
+  const before = s.score;
+  assert.ok(game.action(body));
+  assert.equal(s.nun.remaining, 0);
+  assert.equal(s.score - before, 8 * killPoints(s.age, false));
+  assert.deepEqual([s.goldenAmmo, s.ammo, s.reload], [true, 6, 0]);
+  assert.equal(round().goldenAmmo, false);
+});
+
+test("one golden hit defeats enemies and keeps the headshot and hostage rules", () => {
+  for (const [roll, action, multiplier] of [
+    [0.2, body, 1],
+    [0.2, head, 2],
+    [0.97, body, 4],
+    [0.97, head, 4],
+    [0.97, hostage, -4],
+  ]) {
+    const s = arrive(8, roll, 0.99);
+    const game = simulation(1, s);
+    game.advance(850);
+    assert.equal(s.nun.remaining, 18);
+    s.goldenAmmo = true;
+    s.ammo = 1;
+    assert.ok(game.action(action));
+    assert.equal(s.score, multiplier * killPoints(s.age, false));
+    if (action !== hostage) assert.equal(s.nun.remaining, 0);
+    assert.equal(s.fatalHeadshot, action === head);
+    assert.equal(game.seed, 1);
+    assert.deepEqual([s.goldenAmmo, s.ammo, s.reload], [false, 0, 0.95]);
   }
 });
 

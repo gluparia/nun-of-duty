@@ -27,7 +27,7 @@ export function rosaryView(renderer, reduced) {
   hand.position.set(0, 0.135, -0.042);
   hand.scale.x = 1.1;
   wrist.add(body, band, hand, charm);
-  const effects = accents(wrist);
+  const effects = accents(wrist, uniforms.blessing);
   scene.add(wrist);
   let lastShot = -Infinity;
 
@@ -50,6 +50,11 @@ export function rosaryView(renderer, reduced) {
     camera.projectionMatrix.elements[9] = 2 * (height + pose.dy) - 1;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     uniforms.skylight.value.fromArray(sky[s.place]);
+    uniforms.blessing.value = s.goldenAmmo
+      ? reduced.matches
+        ? 1
+        : 1 + 0.1 * Math.sin(4 * t)
+      : 0;
     effects.update(pose);
     for (const name of ["alarm", "flash", "sweep", "glint"])
       uniforms[name].value = pose[name];

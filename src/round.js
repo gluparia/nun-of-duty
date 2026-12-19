@@ -7,7 +7,7 @@ export const route = [
   { id: "garden", title: "Garden", time: "Afternoon" },
   { id: "town", title: "Town", time: "Dusk" },
 ];
-export const rulesVersion = 9;
+export const rulesVersion = 10;
 export const priestMultiplier = 4;
 const crossingChance = 0.04;
 // A brisk walk through the foreground, including a short lead on both edges.
@@ -144,10 +144,13 @@ export function canHit(s) {
 }
 
 export function hit(s, headshot = false, random = Math.random) {
-  if (!canHit(s) || (s.nun.golden && !headshot)) return 0;
+  if (!canHit(s) || (s.nun.golden && !headshot && !s.goldenAmmo)) return 0;
   const legacy = s.nun.priest && s.version < 7;
-  const damage =
-    headshot && !s.nun.golden && !legacy ? headshotDamage(random()) : 1;
+  const damage = s.goldenAmmo
+    ? s.nun.remaining
+    : headshot && !s.nun.golden && !legacy
+      ? headshotDamage(random())
+      : 1;
   s.nun.remaining = Math.max(0, s.nun.remaining - damage);
   if (s.nun.remaining > 0) {
     s.flinch = 0.22;
@@ -194,6 +197,7 @@ export function round(random = Math.random, version = rulesVersion) {
     sceneElapsed: 0,
     travel: null,
     ammo: 6,
+    goldenAmmo: false,
     misses: 0,
     reload: 0,
     running: false,

@@ -1,4 +1,5 @@
 import { reloadSeconds } from "./round.js";
+import { ui } from "./ui.js";
 
 // Use the round clock for both the moving drum and the sound cues. A pause
 // freezes the sequence, and a slow frame never queues a backlog of clicks.
@@ -32,6 +33,15 @@ export function magazine(button, ammo, play) {
     if (loading && !previous) play("release");
     if (loading && previous && count > previous.fill) play("brass");
     button.classList.toggle("loading", state.reload > 0);
+    // The reload button becomes the remaining shot count until gold runs out.
+    if (state.goldenAmmo || button.disabled) {
+      button.disabled = state.goldenAmmo;
+      button.classList.toggle("golden", state.goldenAmmo);
+      button.dataset.count = state.goldenAmmo ? String(count) : "";
+      const label = state.goldenAmmo ? ui.goldenRounds(count) : ui.reload;
+      button.setAttribute("aria-label", label);
+      button.title = state.goldenAmmo ? label : label + " (R)";
+    }
     if (loading && !reduced.matches) {
       const { lift, spin } = frame;
       const angle = spin * -60;

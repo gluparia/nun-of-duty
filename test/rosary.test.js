@@ -133,6 +133,19 @@ test("pausing, travel, restart and disposal leave the world renderer intact", ()
   model.reset();
   draw(0.13);
   assert.ok(!flash.visible);
+  const glow = body.material.uniforms.blessing;
+  const halos = last.children.slice(-2);
+  assert.equal(glow.value, 0);
+  draw(1, { goldenAmmo: true });
+  assert.ok(glow.value > 0);
+  assert.ok(
+    halos.every(
+      (mesh) => mesh.visible && mesh.material.uniforms.blessing === glow,
+    ),
+  );
+  draw(1, { reload: 0.95 });
+  assert.equal(glow.value, 0);
+  assert.ok(halos.every((mesh) => !mesh.visible));
   const lights = new Set();
   for (let place = 0; place < route.length; place++) {
     draw(2, { place });

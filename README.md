@@ -6,7 +6,7 @@ Survive the moonlit churchyard with three hearts and no time limit. Play starts 
 
 Each ordinary nun or zombie randomly uses one of the ten characters in the [roster](src/roster.js). Any look can become a zombie. Ordinary nuns take one hit. Zombies show their remaining and maximum hit points above their heads. The game reloads automatically when the six-shot magazine is empty. A normal reload takes 0.95 seconds.
 
-The first miss after each reload is safe. The second miss and each later miss have an independent 20% chance of causing a jam. Hits never cause a jam or reset the miss count. A jam has its own sound and lasts 0.95 seconds. The normal reload then starts, for a total delay of 1.90 seconds. All reloads reset the miss count and preserve damage.
+With normal ammunition, the first miss after each reload is safe. The second miss and each later miss have an independent 20% chance of causing a jam. Hits never cause a jam. A jam has its own sound and lasts 0.95 seconds. The normal reload then starts, for a total delay of 1.90 seconds. All reloads reset the miss count and preserve damage.
 
 The interface uses the first English or Italian entry in the browser’s language preferences when the page loads. It defaults to English. The title and the 30 spoken Latin lines stay the same in both languages.
 
@@ -36,7 +36,13 @@ Zombies start at 2–10 hit points. Each of the first eight walks adds one hit p
 
 On the first return to the cemetery, the Golden Nun becomes available. Each appearance from then on has a 5% chance of being golden. If a zombie was due, it waits for the next ordinary appearance. The Golden Nun moves from side to side. She retreats without taking a heart. Her health uses the zombie range for the current stage. After she leaves cover, you have one second per starting hit point plus 0.95 seconds for each reload needed from a full magazine. For example, she stays out for 7.95 seconds with 7 hit points and 19.90 seconds with 18. Damage does not shorten this time. She then retreats.
 
-A body hit makes a metallic sound and uses ammunition. It causes no damage and does not count as a miss. Each headshot removes exactly one hit point. The final headshot earns a total of 8× the rounded time-based score. For example, a base score of 50 earns 400 points. She disappears in a flash of gold without blood or a fallen body.
+With normal ammunition, a body hit makes a metallic sound and uses ammunition. It causes no damage and does not count as a miss. Each headshot removes exactly one hit point. A kill earns 8× the rounded time-based score. For example, a base score of 50 earns 400 points. She disappears in a flash of gold without blood or a fallen body.
+
+### Golden ammunition
+
+A Golden Nun kill immediately replaces the ammunition with six golden rounds. The revolver and ammunition indicators glow gold. Each hit kills an enemy, including another Golden Nun, regardless of health or hit location. The usual score multipliers and hostage penalty apply. Another Golden Nun kill restores the count to six. Each shot uses one round, including a miss. The revolver cannot jam or reload manually while golden rounds remain. The sixth shot starts a normal reload unless it earns a new set of golden rounds.
+
+The game and score validator use the same ammunition count and a flag for the type of ammunition. These values persist through a pause, a walk or a signed continuation. A new game starts with normal rounds. Sessions signed before rules version 10 retain the original ammunition rules.
 
 ## Priest and hostage
 

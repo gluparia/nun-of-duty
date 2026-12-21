@@ -219,6 +219,7 @@ function shoot() {
   // Use exactly the result displayed by the most recently rendered frame.
   if (contact) {
     const points = s.score - previousScore;
+    const impactDelay = winter?.impactDelay ?? 0.075;
     if (s.nun.priest) {
       if (!winter && !contact.hostage)
         blood.spray(contact.point, false, s.fatalHeadshot);
@@ -230,15 +231,15 @@ function shoot() {
       }
       // Only a resolved encounter plays one of the two voice clips.
       const voice = !points ? null : contact.hostage ? "boy" : "priest";
-      play(contact.headshot ? "critical" : "impact", 0.075, voice);
+      play(contact.headshot ? "critical" : "impact", impactDelay, voice);
     } else if (s.nun.golden) {
       gold.start(points ? actor.position : contact.point, !!points);
-      play(points ? "radiance" : "clang", 0.075);
+      play(points ? "radiance" : "clang", impactDelay);
       if (points) message(ui.goldReward, 1400);
       else if (!contact.headshot) message(ui.goldHint, 850);
     } else {
       if (!winter) blood.spray(contact.point, s.nun.zombie, s.fatalHeadshot);
-      play(contact.headshot ? "critical" : "impact", 0.075);
+      play(contact.headshot ? "critical" : "impact", impactDelay);
     }
     if (points || contact.headshot)
       reward(points, contact.headshot, before - s.nun.remaining);

@@ -1,7 +1,8 @@
 import { santaHats } from "./hats.js";
 import { powder } from "./powder.js";
 import { weather } from "./weather.js";
-import { handView, impactDelay } from "./throw.js";
+import { handView } from "./throw.js";
+import { impactDelay } from "./pitch.js";
 import { snowSounds } from "./audio.js";
 
 export function christmas(renderer, players, reduced) {
@@ -12,6 +13,7 @@ export function christmas(renderer, players, reduced) {
   players.add(snow.cloud);
   return {
     weather: air,
+    impactDelay,
     sounds: snowSounds(),
     dress: hats.dress,
     render: hand.render,

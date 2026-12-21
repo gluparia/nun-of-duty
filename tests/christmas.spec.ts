@@ -99,11 +99,14 @@ test("Christmas jam drops a snowball and refills all six on the same clock", asy
   const frames: [number, string][] = info.project.use.hasTouch
     ? [[70, "swing"]]
     : [
-        [48, "swing"],
-        [60, "flight"],
-        [55, "follow-through"],
-        [128, "gather"],
-        [181, "ready"],
+        [56, "lift"],
+        [32, "swing"],
+        [27, "hidden"],
+        [15, "launch"],
+        [33, "flight"],
+        [80, "follow-through"],
+        [112, "gather"],
+        [117, "ready"],
       ];
   for (const [time, step] of frames) {
     await page.clock.fastForward(time);

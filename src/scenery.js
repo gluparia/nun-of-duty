@@ -183,6 +183,7 @@ export function paving(scene, id) {
     new T.MeshBasicMaterial({ map }),
   );
   floor.position.set(0, 0, -10);
+  floor.name = "paving";
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 }

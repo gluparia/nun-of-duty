@@ -18,7 +18,7 @@ function effectBus(audio) {
 // iOS can leave an apparently running AudioContext attached to an inactive
 // output after an app switch. Retire that session and unlock a fresh one on
 // the returning gesture, even if that gesture only dismisses the pause menu.
-export function gameAudio(target, signal, voices) {
+export function gameAudio(target, signal, voices, alternate = () => null) {
   const doc = target.document;
   const Context = target.AudioContext ?? target.webkitAudioContext;
   const effects = Context && makeEffects();
@@ -79,14 +79,14 @@ export function gameAudio(target, signal, voices) {
     played = true;
     const audio = wake(true);
     if (!audio) return;
-    if (!buffers.has(name)) {
-      const data = effects[name];
+    const data = alternate(name) ?? effects[name];
+    if (!buffers.has(data)) {
       const buffer = audio.createBuffer(1, data.length, sampleRate);
       buffer.getChannelData(0).set(data);
-      buffers.set(name, buffer);
+      buffers.set(data, buffer);
     }
     const source = audio.createBufferSource();
-    source.buffer = buffers.get(name);
+    source.buffer = buffers.get(data);
     variation = (variation + 0.618) % 1;
     const range = name === "brass" ? 0.23 : 0.09;
     source.playbackRate.value = 1 + range * (variation - 0.5);

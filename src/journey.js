@@ -102,7 +102,7 @@ function buildLocation(index, scene) {
 // The graves and church are in one continuous exterior. Only the sky and
 // lighting change at dawn. Rebase the whole exterior on arrival so aim,
 // cover and the cast still use local coordinates at the new stop.
-function grounds() {
+function grounds(weather) {
   const scene = new T.Scene();
   const frame = group(scene);
   resetSeed();
@@ -132,6 +132,7 @@ function grounds() {
   scene.fog = new T.FogExp2(nightFog, 0.029);
   const dim = new T.Color(0.89, 1.43, 2.45);
   const lit = plaza.mesh.material.color.clone();
+  weather?.decorate(scene, "cemetery");
   const materials = surfaces(scene);
   const stops = [
     { index: 0, rim: settings.cemetery.rim, cover: burial.cover },
@@ -151,6 +152,7 @@ function grounds() {
           .set(-court.x, 0, -court.z)
           .applyQuaternion(frame.quaternion);
       day.value = light;
+      weather?.dawn(light);
       scene.fog.color.lerpColors(nightFog, morningFog, light);
       scene.fog.density = 0.023 + 0.003 * (1 - light);
       plaza.mesh.material.color.lerpColors(dim, lit, light);
@@ -162,7 +164,7 @@ function grounds() {
   }));
 }
 
-function district(index) {
+function district(index, weather) {
   const scene = new T.Scene();
   const { id } = route[index];
   const { fog, density } = settings[id];
@@ -170,6 +172,7 @@ function district(index) {
   scene.fog = new T.FogExp2(fog, density);
   const location = buildLocation(index, scene);
   const clouds = id === "nave" ? null : landscape(scene, id);
+  if (id !== "nave") weather?.decorate(scene, id);
   const color = location.mesh.material.color.clone();
   const evening = new T.Color(1.42, 0.77, 1.09);
   return {
@@ -194,8 +197,8 @@ function look(camera, view) {
   camera.rotation.set(view.tilt, view.turn, view.roll);
 }
 
-export function journey(renderer, camera, players, rimLight) {
-  const exterior = grounds();
+export function journey(renderer, camera, players, rimLight, weather) {
+  const exterior = grounds(weather);
   let current = exterior[0],
     prepared,
     idle;
@@ -212,7 +215,7 @@ export function journey(renderer, camera, players, rimLight) {
   function prepare(index) {
     if (prepared?.index === index) return;
     if (prepared?.index > 1) release(prepared);
-    prepared = exterior[index] ?? district(index);
+    prepared = exterior[index] ?? district(index, weather);
   }
   function cancel() {
     if (idle === undefined) return;

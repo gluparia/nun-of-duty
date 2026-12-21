@@ -4,6 +4,9 @@ import { setupScores, startSession } from "./scores.js";
 import { setupMenuEscape, setupPlayControls, ui } from "./ui.js";
 import { magazine } from "./magazine.js";
 import { rosaryView } from "./rosary/view.js";
+import { christmasNow } from "./christmas/calendar.js";
+import { christmas } from "./christmas/index.js";
+import { winterLabels } from "./christmas/labels.js";
 import { createAimTracker } from "./aim.js";
 import { setupPlayfield } from "./playfield.js";
 import { setupMouse } from "./mouse.js";
@@ -51,9 +54,15 @@ camera.position.set(0, 1.65, 0);
 camera.rotation.order = "YXZ";
 const shade = shadow(players);
 const blood = createBlood(soft);
-const falls = createFalls(shadow, blood);
+let winter;
+const droplets = {
+  sprinkle(...args) {
+    if (!winter) blood.sprinkle(...args);
+  },
+};
+const falls = createFalls(shadow, droplets);
 const gold = createRadiance();
-const rescues = createRescues(blood);
+const rescues = createRescues(droplets);
 players.add(blood.group, falls.group, gold.group, rescues.group);
 const { actor } = cast;
 cast.select(s.nun);
@@ -83,11 +92,27 @@ const view = createRenderer(canvas, camera, () => {
   draw(0);
 });
 const { renderer } = view;
-const places = journey(renderer, camera, players, cast.rim);
-const rosary = rosaryView(
-  renderer,
-  matchMedia("(prefers-reduced-motion: reduce)"),
-);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let places, rosary;
+function setTheme(active) {
+  if (places && !!winter === active) return;
+  places?.dispose();
+  winter?.dispose();
+  rosary?.dispose();
+  winter = active ? christmas(renderer, players, reduced) : null;
+  rosary = active ? null : rosaryView(renderer, reduced);
+  winter?.dress(cast.current);
+  specks.visible = !active;
+  winterLabels(active);
+  places = journey(renderer, camera, players, cast.rim, winter?.weather);
+}
+// Preview the controls on the guide. Sample again when the player starts.
+setTheme(christmasNow());
+function startPlaying() {
+  if (s.running) return;
+  setTheme(christmasNow());
+  s.running = true;
+}
 function target() {
   if (s.travel || s.fall || !actor.visible) return null;
   ray.setFromCamera(center, camera);
@@ -119,6 +144,7 @@ const { tone, toggle, play, stopVoice } = gameAudio(
   window,
   controls.signal,
   voices,
+  (name) => winter?.sounds[name],
 );
 const updateMagazine = magazine($("reload"), $("ammo"), play);
 const desktop = desktopControls(window);
@@ -178,21 +204,30 @@ function loseHeart() {
 }
 function shoot() {
   if (blocked() || s.reload) return;
-  s.running = true;
+  startPlaying();
   const before = s.nun.remaining,
+    golden = s.goldenAmmo,
     previousScore = s.score;
   if (!game.act(contactAction(contact))) return;
-  rosary.shot(clock);
-  if (s.reload > reloadSeconds) message(ui.jammed, reloadSeconds * 1000);
-  kick = 0.038;
+  const jammed = s.reload > reloadSeconds;
+  winter?.throw(clock, jammed, golden, contact, s.score !== previousScore);
+  rosary?.shot(clock);
+  if (jammed) message(ui.jammed, reloadSeconds * 1000);
+  kick = winter ? 0 : 0.038;
   reticle.firstElementChild.animate([{ scale: 1.22 }, { scale: 1 }], 180);
-  play("shot");
+  if (!winter || !jammed) play("shot");
   // Use exactly the result displayed by the most recently rendered frame.
   if (contact) {
     const points = s.score - previousScore;
     if (s.nun.priest) {
-      if (!contact.hostage) blood.spray(contact.point, false, s.fatalHeadshot);
-      if (points) rescues.start(cast.current, pose(s), contact);
+      if (!winter && !contact.hostage)
+        blood.spray(contact.point, false, s.fatalHeadshot);
+      if (points) {
+        const fall = pose(s);
+        if (winter) fall.burst = false;
+        const rescued = rescues.start(cast.current, fall, contact);
+        winter?.dress(rescued);
+      }
       // Only a resolved encounter plays one of the two voice clips.
       const voice = !points ? null : contact.hostage ? "boy" : "priest";
       play(contact.headshot ? "critical" : "impact", 0.075, voice);
@@ -202,20 +237,22 @@ function shoot() {
       if (points) message(ui.goldReward, 1400);
       else if (!contact.headshot) message(ui.goldHint, 850);
     } else {
-      blood.spray(contact.point, s.nun.zombie, s.fatalHeadshot);
+      if (!winter) blood.spray(contact.point, s.nun.zombie, s.fatalHeadshot);
       play(contact.headshot ? "critical" : "impact", 0.075);
     }
     if (points || contact.headshot)
       reward(points, contact.headshot, before - s.nun.remaining);
     if (points) {
-      if (!s.nun.golden && !s.nun.priest)
-        falls.start(
+      if (!s.nun.golden && !s.nun.priest) {
+        const fallen = falls.start(
           cast.current,
           actor,
           contact,
           s.nun.zombie,
-          s.fatalHeadshot,
+          !winter && s.fatalHeadshot,
         );
+        winter?.dress(fallen, cast.current);
+      }
       contact = null;
     }
   }
@@ -260,6 +297,7 @@ $("pause").onclick = pause;
 $("resume").onclick = resume;
 $("restart").onclick = async () => {
   $("restart").disabled = true;
+  const seasonal = christmasNow();
   const session = await startSession();
   $("restart").disabled = false;
   if (!s.paused || controls.signal.aborted || portrait()) return;
@@ -267,11 +305,15 @@ $("restart").onclick = async () => {
   rescues.clear();
   blood.clear();
   gold.clear();
-  places.restart();
-  rosary.reset();
   game = record(session);
   s = game.s;
   cast.select(s.nun);
+  setTheme(seasonal);
+  places.restart();
+  winter?.dress(cast.current);
+  winter?.reset();
+  rosary?.reset();
+  message("");
   for (const el of [$("damage"), $("reward"), $("hearts")])
     for (const animation of el.getAnimations({ subtree: true }))
       animation.cancel();
@@ -300,7 +342,7 @@ function aimBy(dx, dy, sensitivity) {
   const next = tracker.pointer(aimX, aimY, dx, dy, k);
   aimX = next.yaw;
   aimY = next.pitch;
-  s.running = true;
+  startPlaying();
 }
 listen(window, "keydown", (e) => {
   if (
@@ -343,7 +385,7 @@ function aimWithMotion(e) {
   }
   aimX = result.yaw;
   aimY = result.pitch;
-  if (result.moved) s.running = true;
+  if (result.moved) startPlaying();
 }
 let clock = 0;
 function draw(dt) {
@@ -367,7 +409,10 @@ function draw(dt) {
     pitch = yaw = aimX = aimY = kick = 0;
     tracker.reset();
   }
-  if (previous !== s.nun) cast.select(s.nun);
+  if (previous !== s.nun) {
+    cast.select(s.nun);
+    winter?.dress(cast.current);
+  }
   if (hearts !== s.hearts || (loading && !s.reload)) {
     if (hearts !== s.hearts) loseHeart();
     if (loading && !s.reload) play("latch");
@@ -387,13 +432,17 @@ function draw(dt) {
   const f = mouse?.locked() ? 1 : 1 - Math.exp(-dt * response);
   pitch += (aimY - pitch) * f;
   yaw += (aimX - yaw) * f;
+  winter?.update(clock, dt, s.place);
   places.render(s, clock, yaw, pitch + kick);
-  rosary.render(s, clock, camera.aspect);
+  if (winter) winter.render(s, clock, camera);
+  else rosary.render(s, clock, camera.aspect);
   kick *= Math.exp(-dt * 19);
   const projected = actor.position.clone();
   if (s.nun.priest && pos.visible) {
-    cast.current.priestHead.localToWorld(projected.set(0, 0.35, 0));
-  } else projected.y += cast.top + 0.11;
+    cast.current.priestHead.localToWorld(
+      projected.set(0, winter ? 0.57 : 0.35, 0),
+    );
+  } else projected.y += cast.top + (winter ? 0.34 : 0.11);
   projected.project(camera);
   const screenX = projected.x;
   const health = $("health");
@@ -428,7 +477,8 @@ function cleanup() {
   for (const button of document.querySelectorAll("button"))
     button.onclick = null;
   places.dispose();
-  rosary.dispose();
+  rosary?.dispose();
+  winter?.dispose();
   releaseTree(players, new Set([soft, ...cast.textures]));
   view.dispose();
 }

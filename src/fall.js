@@ -274,6 +274,7 @@ export function createFalls(
     slot.clear();
     seed = (seed * 16807) % 2147483647;
     slot.begin(model, actor, contact, zombie, headshot, seed / 2147483647);
+    return slot;
   }
   return {
     group,

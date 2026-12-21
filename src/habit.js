@@ -309,6 +309,11 @@ export function habit(sheet, frame, eyes, look) {
     sockets,
     collarX,
     supports,
+    crown: {
+      x: (profile[4][0] - mid) * scale,
+      y: height * (0.18 - (4 * 0.983) / rows),
+      width: profile[4][1] * scale,
+    },
     top: height,
     isHead,
     opacity,

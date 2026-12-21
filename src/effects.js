@@ -4,7 +4,7 @@ export const sampleRate = 44100;
 const tau = Math.PI * 2;
 const index = (time) => Math.round(time * sampleRate);
 
-function clip(seconds, seed) {
+export function clip(seconds, seed) {
   const samples = new Float32Array(index(seconds));
 
   // A burst of noise between two low-pass cutoffs. Short attacks make

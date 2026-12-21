@@ -26,6 +26,7 @@ export function createRescues(blood) {
     cast.mesh.position.set(pose.x, pose.y, pose.z);
     cast.mesh.visible = true;
     cast.animate(slot.pose);
+    return cast;
   }
   function update(dt) {
     for (const slot of slots) {

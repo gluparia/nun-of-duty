@@ -12,6 +12,16 @@ The interface uses the first English or Italian entry in the browser’s languag
 
 The HTML includes an English description and a [link preview](public/nun-of-duty.jpg) with the Charmer emblem over the cemetery. If the public domain changes, update the absolute Open Graph URLs in `index.html`.
 
+## Christmas 2026
+
+The temporary `Christmas` branch adds Santa hats to the full cast. Snow falls and collects outside. Throw snowballs with the usual controls. Tap the snowflake or press R to pack more snowballs. If a jam occurs, the snowball drops. A hit causes a burst of snow. A Golden Nun gives six golden snowballs.
+
+The standard build checks the device clock in `Europe/Zurich` at the first aim or throw. Only games that start on 25 December 2026 use the theme. An active game keeps its theme across midnight, pauses and scene changes. Restart starts a new game. The initial screen previews the current date.
+
+Run `npm run dev` to test the theme on any date. Use `npm run build -- --mode christmas-dev` for a private test build. Use `npm run build` to test the date limits. The standard build has no URL or storage switch for the event.
+
+The [seasonal modules](src/christmas/) generate the meshes, textures, particles and sound effects. Hats do not change the hit areas. The throwing animation uses the original hit result. The game records the same actions for score validation and uses the same leaderboard. To remove the event, build from the unmodified game branch.
+
 ## The route
 
 The first clock starts when you aim or fire. After 30 seconds, new nuns stop appearing. You can still aim, fire, reload and score until the last nun falls, retreats or reaches you. A zombie that reaches you still takes a heart. If you have hearts left, the walk starts as soon as the path is clear. You cannot fire, aim or lose a heart during the walk.

@@ -2,6 +2,16 @@
 
 Use a static HTTPS host that can serve HTML, JavaScript modules, CSS and fonts. The build uses relative asset URLs, so you can serve it at the root of a domain or in a subdirectory.
 
+## Branch workflow
+
+1. Start new work on `dev`. Push the changes to `origin/dev`. Both branches are public.
+2. Use the private release procedure to publish the selected `dev` commit to the owner-only test site. Keep temporary test settings and test scores in the private environment.
+3. After testing and approval, remove temporary settings. Check the final game on Dev. If the game changes, test the new commit before promotion.
+4. Fast-forward `main` to the approved commit and push `main`. If the branches diverge, integrate the changes on `dev` and test again. Do not force-push.
+5. Publish production from the verified `origin/main` commit. Verify the release and confirm both branches point to the approved commit.
+
+Deployment is a separate step. Keep hosting configuration and the two site repositories outside the public Git history.
+
 ## Build and test
 
 Use Node.js 24 and npm 11. From the game repository, run the following commands.

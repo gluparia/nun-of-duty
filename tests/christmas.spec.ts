@@ -94,8 +94,24 @@ test("Christmas jam drops a snowball and refills all six on the same clock", asy
   await page.locator("#manual").click();
   await page.clock.fastForward(100);
   await page.keyboard.press("Space");
-  await page.clock.fastForward(70);
-  await page.screenshot({ path: info.outputPath("flight.png"), scale: "css" });
+  // Capture the whole swing on desktop. Rapid taps on touch screens
+  // must still trigger a drop even before the first release completes.
+  const frames: [number, string][] = info.project.use.hasTouch
+    ? [[70, "swing"]]
+    : [
+        [48, "swing"],
+        [60, "flight"],
+        [55, "follow-through"],
+        [128, "gather"],
+        [181, "ready"],
+      ];
+  for (const [time, step] of frames) {
+    await page.clock.fastForward(time);
+    await page.screenshot({
+      path: info.outputPath(step + ".png"),
+      scale: "css",
+    });
+  }
   await page.keyboard.press("Space");
   await expect(page.locator("#notice")).toHaveText("Snowball dropped!");
   await page.clock.fastForward(430);

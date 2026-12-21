@@ -14,7 +14,7 @@ The HTML includes an English description and a [link preview](public/nun-of-duty
 
 ## Christmas 2026
 
-The temporary `Christmas` branch adds Santa hats to the full cast. Snow falls and collects outside. Throw snowballs with the usual controls. Tap the snowflake or press R to pack more snowballs. If a jam occurs, the snowball drops. A hit causes a burst of snow. A Golden Nun gives six golden snowballs.
+The temporary `Christmas` branch adds Santa hats to the full cast. Snow falls and collects outside. Throw snowballs with the usual controls. The hand grips the top of the snowball and opens during the forward swing. Tap the snowflake or press R to pack more snowballs. If a jam occurs, the snowball drops. A hit causes a burst of snow. A Golden Nun gives six golden snowballs.
 
 The standard build checks the device clock in `Europe/Zurich` at the first aim or throw. Only games that start on 25 December 2026 use the theme. An active game keeps its theme across midnight, pauses and scene changes. Restart starts a new game. The initial screen previews the current date.
 

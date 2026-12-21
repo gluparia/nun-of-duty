@@ -59,6 +59,36 @@ function knit(pattern, cols, rows) {
   });
 }
 
+// Both poses use matching rings. Keep the same seam down each finger
+// as the knuckles straighten and the fingertips leave the snowball.
+function fingerShape(path, radius) {
+  const line = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)));
+  const g = new T.TubeGeometry(line, 24, radius, 14, false);
+  const p = g.attributes.position;
+  const side = new T.Vector3(),
+    up = new T.Vector3();
+  for (let i = 0; i <= 24; i++) {
+    const u = Math.min(i / 20, 1);
+    const center = line.getPoint(u);
+    const tangent = line.getTangent(u);
+    side.set(-tangent.y, tangent.x, 0).normalize();
+    up.crossVectors(tangent, side);
+    const tip = (Math.max(0, i - 20) * Math.PI) / 8;
+    const r = radius * (1 - 0.13 * u + 0.034 * Math.cos(5 * Math.PI * u));
+    center.addScaledVector(tangent, r * Math.sin(tip));
+    for (let j = 0; j <= 14; j++) {
+      const a = (2 * Math.PI * j) / 14;
+      const point = center
+        .clone()
+        .addScaledVector(side, -r * Math.cos(tip) * Math.cos(a))
+        .addScaledVector(up, r * Math.cos(tip) * Math.sin(a));
+      p.setXYZ(i * 15 + j, point.x, point.y, point.z);
+    }
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 export function glove() {
   const root = new T.Group();
   const yarn = knit(false, 36, 20);
@@ -72,10 +102,9 @@ export function glove() {
     return m;
   }
   const wrist = new T.Group();
-  wrist.rotation.z = 0.54;
-  wrist.position.set(0.45, -1.04, 0.08);
+  wrist.position.set(1.11, 0.44, 0.064);
   root.add(wrist);
-  add(wrist, new T.CylinderGeometry(0.67, 1.04, 7, 40), palm, 0, -3.5, 0);
+  add(wrist, new T.CylinderGeometry(0.63, 1.17, 12, 40), palm, 0, -6, 0);
   add(wrist, new T.CylinderGeometry(0.75, 0.81, 0.82, 48), cuff, 0, -0.7, 0);
   for (const y of [-0.29, -1.11]) {
     const edge = add(
@@ -94,61 +123,96 @@ export function glove() {
     }
     edge.geometry.computeVertexNormals();
   }
-  const hand = add(
+  // The back of the right hand arches over the ball. Its heel joins the
+  // cuff, while the thumb opposes the four fingers on the near side.
+  const palmMesh = add(
     root,
-    new T.SphereGeometry(1, 36, 28),
+    new T.SphereGeometry(1, 40, 24),
     palm,
-    0.12,
-    -0.71,
-    0.015,
+    0.48,
+    0.732,
+    0.04,
   );
-  hand.scale.set(1.03, 0.45, 0.77);
-  hand.rotation.z = -0.18;
+  palmMesh.scale.set(0.963, 0.398, 0.74);
+  palmMesh.rotation.z = -0.31;
+  const heel = add(
+    root,
+    new T.SphereGeometry(1, 28, 18),
+    palm,
+    1.02,
+    0.49,
+    0.1,
+  );
+  heel.scale.set(0.63, 0.515, 0.647);
+  heel.rotation.z = -0.48;
   const digits = [];
-  function finger(path, radius) {
-    const line = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)));
-    const joint = new T.Group();
-    root.add(joint);
-    add(joint, new T.TubeGeometry(line, 15, radius, 18, false), yarn, 0, 0, 0);
-    const tip = add(
-      joint,
-      new T.SphereGeometry(radius, 20, 14),
-      yarn,
-      ...path.at(-1),
-    );
-    tip.scale.y = 1.06;
-    digits.push(joint);
+  function finger(closed, open, radius) {
+    const shape = fingerShape(closed, radius);
+    const extended = fingerShape(open, radius);
+    for (const key of ["position", "normal"])
+      shape.morphAttributes[key] = [extended.attributes[key]];
+    const mesh = add(root, shape, yarn, 0, 0, 0);
+    digits.push(mesh);
   }
-  // Far fingertips wrap around the left edge, with a nearer opposing thumb.
-  for (let i = 0; i < 4; i++) {
-    const z = -0.47 + i * 0.302,
-      x = -0.88 + 0.048 * i,
-      end = 0.115 - 0.16 * i;
+  // Pinky, ring, middle and index. Shorter outside fingers curl around
+  // a smaller section of the sphere and spread a little on release.
+  for (const [z, reach, tip, radius] of [
+    [-0.47, 0.68, 0.31, 0.139],
+    [-0.17, 0.89, 0.05, 0.163],
+    [0.15, 0.955, -0.02, 0.17],
+    [0.47, 0.731, 0.113, 0.167],
+  ]) {
+    const y = Math.sqrt(0.95 * 0.95 - z * z);
+    const base = [0.26, y - 0.005, z * 0.85];
+    const knuckle = [-0.19, y, z];
     finger(
       [
-        [0.24, -0.86, z * 0.8],
-        [x * 0.69, -0.7, z],
-        [x, -0.4, z],
-        [x - 0.035, end, z + 0.12],
+        base,
+        knuckle,
+        [-0.73 * reach, y * 0.78, z + 0.028],
+        [-reach, 0.39 + tip * 0.45, z + 0.078],
+        [-reach + 0.037, tip, z + 0.097],
       ],
-      0.162 - 0.008 * i,
+      [
+        base,
+        knuckle,
+        [-0.69, y - 0.012, z * 1.12],
+        [-0.96 * reach - 0.19, y - 0.086, z * 1.25],
+        [-1.34 * reach - 0.24, y - 0.235, z * 1.36],
+      ],
+      radius,
     );
   }
+  const saddle = [0.897, 0.544, 0.301];
   finger(
     [
-      [0.57, -0.79, 0.29],
-      [0.8, -0.54, 0.42],
-      [0.79, -0.25, 0.52],
-      [0.6, 0.02, 0.59],
+      saddle,
+      [0.85, 0.462, 0.548],
+      [0.715, 0.263, 0.704],
+      [0.528, 0.157, 0.81],
+      [0.337, 0.031, 0.886],
     ],
-    0.224,
+    [
+      saddle,
+      [0.921, 0.535, 0.578],
+      [0.827, 0.455, 0.849],
+      [0.729, 0.368, 1.013],
+      [0.601, 0.231, 1.17],
+    ],
+    0.24,
   );
   return {
     root,
-    open(t) {
-      digits.forEach((joint, i) => {
-        joint.rotation.z = t * (i === 4 ? -0.64 : 0.41);
-        joint.position.x = t * (i === 4 ? 0.18 : -0.17);
+    pose(open, reach) {
+      // The forearm stays directed toward the elbow as the wrist flexes.
+      wrist.rotation.z = 0.806 - root.rotation.z + 0.042 * reach;
+      digits.forEach((mesh, i) => {
+        const delay = i === 4 ? 0 : 0.045 * (i + 1);
+        mesh.morphTargetInfluences[0] = T.MathUtils.smoothstep(
+          open,
+          delay,
+          0.8 + delay,
+        );
       });
     },
   };

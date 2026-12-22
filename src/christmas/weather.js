@@ -63,7 +63,11 @@ function dustSurface(material, depth, tint) {
 // player during each walk without attaching the flakes to the camera.
 function flurries(uniforms) {
   const geometry = new T.BufferGeometry();
-  const points = new Float32Array(3200 * 3);
+  // A wide curtain behind the scenery and a denser volume close to the
+  // player share one buffer, shader and draw call.
+  const distant = 12800,
+    nearby = 2304;
+  const points = new Float32Array((distant + nearby) * 3);
   let seed = 21378;
   for (let i = 0; i < points.length; i++) {
     seed = (seed * 16807) % 2147483647;
@@ -78,26 +82,32 @@ function flurries(uniforms) {
       uniform float seconds, pixels;
       varying float alpha;
       void main(){
-        float size=fract(position.x*73.417);
-        float phase=position.z*17.+seconds*(.58+size*.4);
-        vec3 p=position*vec3(32.,10.,32.);
-        p.x+=.5*sin(phase)+.31*seconds;
-        p.z+=.34*cos(phase*.83);
-        p.y=mod(p.y-seconds*(.55+size*.55),10.);
-        p.xz=mod(p.xz-cameraPosition.xz+16.,32.)-16.+cameraPosition.xz;
-        vec4 eye=viewMatrix*vec4(p,1.);
-        float d=length(eye.xyz);
-        alpha=(.33+.49*size)*smoothstep(.45,1.65,d)*(1.-smoothstep(11.,16.,d))
-          *smoothstep(0.,.45,p.y)*(1.-smoothstep(8.,10.,p.y));
-        gl_Position=projectionMatrix*eye;
-        gl_PointSize=clamp(pixels*(.014+.03*size)/max(1.,d),1.4,pixels*.014);
+        float nearLayer = step(${distant}.0, float(gl_VertexID));
+        float span = mix(32.,14.,nearLayer);
+        float size = fract(position.x*73.417);
+        float phase = position.z*17.+seconds*(.58+size*.4);
+        vec3 p = position*vec3(span,10.,span);
+        float gust = .74*sin(seconds*.68+position.y*1.6);
+        p.x += .57*sin(phase)+(.44+.14*size)*seconds+gust;
+        p.z += .41*cos(phase*.83);
+        p.y = mod(p.y-seconds*(.82+size*.81),10.);
+        p.xz = mod(p.xz-cameraPosition.xz+.5*span,span)-.5*span+cameraPosition.xz;
+        vec4 eye = viewMatrix*vec4(p,1.);
+        float d = length(eye.xyz);
+        alpha = (.51+.42*size)*smoothstep(.65,1.92,d)
+          *(1.-smoothstep(.34*span,.5*span,d))
+          *smoothstep(0.,.32,p.y)*(1.-smoothstep(8.,10.,p.y));
+        gl_Position = projectionMatrix*eye;
+        gl_PointSize = clamp(pixels*(.019+.037*size)/max(1.,d),1.6,pixels*.016);
       }
     `,
     fragmentShader: `
       varying float alpha;
       void main(){
-        float r=length(gl_PointCoord-.5);
-        gl_FragColor=vec4(.88,.96,1.,alpha*(1.-smoothstep(.06,.5,r)));
+        vec2 uv=gl_PointCoord-.5;
+        uv.x = 1.15*uv.x-.13*uv.y;
+        float r=length(uv);
+        gl_FragColor=vec4(.88,.96,1.,alpha*(1.-smoothstep(.12,.5,r)));
         #include <colorspace_fragment>
       }
     `,

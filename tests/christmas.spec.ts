@@ -58,12 +58,32 @@ test("Zurich game start selects snow, keeps hits and points, and survives midnig
   expect(Number(await page.locator("#score").textContent())).toBeGreaterThan(
     100,
   );
-  await page.clock.fastForward(240);
+  // Inspect the same lethal hit in flight, at contact and after contact.
+  // The score is already final on the input frame above.
+  await page.clock.fastForward(96);
+  if (info.project.name === "chromium")
+    await page.screenshot({
+      path: info.outputPath("incoming.png"),
+      scale: "css",
+    });
+  await page.clock.fastForward(35);
+  if (info.project.name === "chromium")
+    await page.screenshot({
+      path: info.outputPath("arrival.png"),
+      scale: "css",
+    });
+  await page.clock.fastForward(109);
   await page.screenshot({
     path: info.outputPath("snowburst.png"),
     scale: "css",
   });
-  await page.clock.fastForward(960);
+  await page.clock.fastForward(370);
+  if (info.project.name === "chromium")
+    await page.screenshot({
+      path: info.outputPath("falling.png"),
+      scale: "css",
+    });
+  await page.clock.fastForward(590);
   for (let i = 0; i < 4; i++) await page.clock.fastForward(6000);
   await page.clock.fastForward(3500);
   await page.screenshot({
@@ -95,16 +115,16 @@ test("Christmas jam drops a snowball and refills all six on the same clock", asy
   await page.clock.fastForward(100);
   await page.keyboard.press("Space");
   // Capture the whole swing on desktop. Rapid taps on touch screens
-  // must still trigger a drop even before the first release completes.
+  // must still trigger a drop while the first snowball is in flight.
   const frames: [number, string][] = info.project.use.hasTouch
     ? [[70, "swing"]]
     : [
-        [56, "lift"],
-        [32, "swing"],
-        [27, "hidden"],
-        [15, "launch"],
-        [33, "flight"],
-        [80, "follow-through"],
+        [34, "lift"],
+        [19, "swing"],
+        [12, "hidden"],
+        [9, "launch"],
+        [22, "flight"],
+        [147, "follow-through"],
         [112, "gather"],
         [117, "ready"],
       ];

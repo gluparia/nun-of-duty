@@ -202,6 +202,25 @@ function loseHeart() {
     440,
   );
 }
+function showImpact(hit, finished) {
+  if (s.nun.golden) {
+    gold.start(finished ? actor.position : hit.point, finished);
+  } else if (finished && s.nun.priest) {
+    const fall = pose(s);
+    if (winter) fall.burst = false;
+    const rescued = rescues.start(cast.current, fall, hit);
+    winter?.dress(rescued);
+  } else if (finished) {
+    const fallen = falls.start(
+      cast.current,
+      actor,
+      hit,
+      s.nun.zombie,
+      !winter && s.fatalHeadshot,
+    );
+    winter?.dress(fallen, cast.current);
+  }
+}
 function shoot() {
   if (blocked() || s.reload) return;
   startPlaying();
@@ -210,7 +229,7 @@ function shoot() {
     previousScore = s.score;
   if (!game.act(contactAction(contact))) return;
   const jammed = s.reload > reloadSeconds;
-  winter?.throw(clock, jammed, golden, contact, s.score !== previousScore);
+  winter?.throw(clock, jammed, golden, contact?.point);
   rosary?.shot(clock);
   if (jammed) message(ui.jammed, reloadSeconds * 1000);
   kick = winter ? 0 : 0.038;
@@ -220,20 +239,15 @@ function shoot() {
   if (contact) {
     const points = s.score - previousScore;
     const impactDelay = winter?.impactDelay ?? 0.075;
+    if (winter) winter.hit(clock, s.nun, contact, !!points, s.flinch);
+    else showImpact(contact, !!points);
     if (s.nun.priest) {
       if (!winter && !contact.hostage)
         blood.spray(contact.point, false, s.fatalHeadshot);
-      if (points) {
-        const fall = pose(s);
-        if (winter) fall.burst = false;
-        const rescued = rescues.start(cast.current, fall, contact);
-        winter?.dress(rescued);
-      }
       // Only a resolved encounter plays one of the two voice clips.
       const voice = !points ? null : contact.hostage ? "boy" : "priest";
       play(contact.headshot ? "critical" : "impact", impactDelay, voice);
     } else if (s.nun.golden) {
-      gold.start(points ? actor.position : contact.point, !!points);
       play(points ? "radiance" : "clang", impactDelay);
       if (points) message(ui.goldReward, 1400);
       else if (!contact.headshot) message(ui.goldHint, 850);
@@ -243,19 +257,7 @@ function shoot() {
     }
     if (points || contact.headshot)
       reward(points, contact.headshot, before - s.nun.remaining);
-    if (points) {
-      if (!s.nun.golden && !s.nun.priest) {
-        const fallen = falls.start(
-          cast.current,
-          actor,
-          contact,
-          s.nun.zombie,
-          !winter && s.fatalHeadshot,
-        );
-        winter?.dress(fallen, cast.current);
-      }
-      contact = null;
-    }
+    if (points) contact = null;
   }
   hud();
 }
@@ -423,10 +425,17 @@ function draw(dt) {
   rescues.update(dt);
   blood.update(dt);
   gold.update(dt);
+  winter?.impacts.advance(clock, s.nun, showImpact);
   const pos = pose(s);
-  cast.update(pos, clock, s.flinch, s.nun.zombie);
-  shade.visible = pos.visible && !s.nun.priest;
-  shade.position.set(pos.x, 0.049, pos.z);
+  // A finished target is already excluded from aiming. Keep its exact
+  // last pose and shadow until the visible snowball reaches that point.
+  if (!winter?.impacts.waiting) {
+    const flinch = winter ? winter.impacts.flinch(clock) : s.flinch;
+    if (s.nun.priest) pos.flinch = flinch;
+    cast.update(pos, clock, flinch, s.nun.zombie);
+    shade.visible = pos.visible && !s.nun.priest;
+    shade.position.set(pos.x, 0.049, pos.z);
+  }
   specks.position.y = 0.36 * Math.sin(clock * 0.67);
   specks.position.x = 0.46 * Math.sin(clock * 0.35);
   const response = tilt && !playfield.dragging ? 10 : 26;

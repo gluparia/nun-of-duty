@@ -1,16 +1,16 @@
 import { MathUtils } from "three";
 
 const smooth = MathUtils.smoothstep;
-export const release = 0.118;
-export const impactDelay = release + 0.112;
+export const release = 0.064;
+export const impactDelay = release + 0.066;
 
 // The glove turns up beside the shoulder and passes out of view on
 // the right. It stays off camera until the ball has reached the target.
 export function pitch(age) {
   return {
-    lift: smooth(age, 0, 0.077),
-    pull: smooth(age, 0.05, 0.112),
-    hidden: age >= 0.112 && age <= 0.26,
+    lift: smooth(age, 0, 0.044),
+    pull: smooth(age, 0.03, release),
+    hidden: age >= release && age <= 0.26,
     recovery: smooth(age, 0.26, 0.46),
   };
 }

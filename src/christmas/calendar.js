@@ -13,7 +13,11 @@ export function christmasAt(start) {
   const parts = Object.fromEntries(
     zurich.formatToParts(start).map(({ type, value }) => [type, value]),
   );
-  return parts.year === "2026" && parts.month === "12" && parts.day === "25";
+  return (
+    parts.year === "2026" &&
+    parts.month === "12" &&
+    (parts.day === "25" || parts.day === "26")
+  );
 }
 
 export function christmasNow() {

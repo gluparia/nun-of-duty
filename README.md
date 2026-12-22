@@ -16,7 +16,7 @@ The HTML includes an English description and a [link preview](public/nun-of-duty
 
 The temporary `Christmas` branch adds Santa hats to the full cast. Heavy snow falls outside. The near and distant flakes share one draw call. A light layer collects on outdoor surfaces. Throw snowballs with the usual controls. At rest, the hand grips the top of the snowball. The hand turns up and moves out of view. The snowball enters from the top of the screen. Tap the snowflake or press R to pack more snowballs. If a jam occurs, the snowball drops. A hit causes a burst of snow. A Golden Nun gives six golden snowballs.
 
-The standard build checks the device clock in `Europe/Zurich` at the first aim or throw. Only games that start on 25 December 2026 use the theme. An active game keeps its theme across midnight, pauses and scene changes. Restart starts a new game. The initial screen previews the current date.
+The standard build checks the device clock in `Europe/Zurich` at the first aim or throw. Only games that start on 25 or 26 December 2026 use the theme. At 00:00 on 27 December, new games use the standard theme again. An active game keeps its theme across midnight, pauses and scene changes. Restart starts a new game. The initial screen previews the current date.
 
 Run `npm run dev` to test the theme on any date. Use `npm run build -- --mode christmas-dev` for a private test build. Use `npm run build` to test the date limits. The standard build has no URL or storage switch for the event.
 

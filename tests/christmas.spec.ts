@@ -94,7 +94,7 @@ test("Zurich game start selects snow, keeps hits and points, and survives midnig
   await expect(page.locator("canvas")).toHaveAttribute("data-place", "front");
   await page.screenshot({ path: info.outputPath("morning.png"), scale: "css" });
   await page.locator("#pause").click();
-  await page.clock.setSystemTime(new Date("2026-12-25T23:00Z"));
+  await page.clock.setSystemTime(new Date("2026-12-26T23:00Z"));
   await page.locator("#resume").click();
   await page.clock.fastForward(50);
   await expect(html).toHaveAttribute("data-christmas", "");
@@ -109,7 +109,7 @@ test("Zurich game start selects snow, keeps hits and points, and survives midnig
 test("Christmas jam drops a snowball and refills all six on the same clock", async ({
   page,
 }, info) => {
-  await setup(page, "2026-12-25T12:00Z", 1);
+  await setup(page, "2026-12-26T12:00Z", 1);
   await expect(page.locator("html")).toHaveAttribute("data-christmas", "");
   await page.locator("#manual").click();
   await page.clock.fastForward(100);

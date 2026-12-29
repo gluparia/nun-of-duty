@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { finish, prepareInSlices } from "../src/preparation.js";
+import { finish, prepareInSlices, prepareForWalk } from "../src/preparation.js";
 
 function timer() {
   const queue = new Set();
@@ -85,4 +85,42 @@ test("delayed timers can catch up without draining the whole job", () => {
   assert.equal(log.length, 22);
   task.cancel();
   assert.equal(clock.runNext(), false);
+});
+
+function foregroundClock() {
+  const clock = timer();
+  clock.MessageChannel = class {
+    deliver = () => this.port1.onmessage?.();
+    port1 = { close: () => clock.clearTimeout(this.deliver) };
+    port2 = {
+      postMessage: () => clock.setTimeout(this.deliver),
+      close() {},
+    };
+  };
+  return clock;
+}
+
+test("the walk can start only after the last batch, with no extra timer", () => {
+  const clock = foregroundClock();
+  const log = [];
+  const job = prepareForWalk(work(clock, log), clock);
+  assert.deepEqual(log, []);
+  assert.equal(job.done, false);
+  assert.equal(clock.runNext(), true);
+  assert.equal(job.done, false);
+  assert.ok(log.length > 0 && log.length < 35);
+  while (!job.done) assert.equal(clock.runNext(), true);
+  assert.equal(job.value, "ready");
+  assert.equal(clock.runNext(), false);
+});
+
+test("restart closes a waiting scene and cancels the next batch", () => {
+  const clock = foregroundClock();
+  const log = [];
+  const job = prepareForWalk(work(clock, log), clock);
+  clock.runNext();
+  job.cancel();
+  assert.equal(clock.runNext(), false);
+  assert.equal(log.at(-1), "closed");
+  assert.equal(job.done, false);
 });

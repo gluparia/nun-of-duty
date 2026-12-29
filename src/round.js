@@ -232,6 +232,11 @@ function timeToExit(s) {
   return s.nun.entry + (s.nun.zombie ? s.nun.charge : exposure(s)) - s.age;
 }
 
+// The recorder and the simulation must agree on the last playable instant.
+export function timeUntilWalk(s) {
+  return Math.max(sceneSeconds - s.sceneElapsed, timeToExit(s));
+}
+
 export function step(s, dt, random = Math.random) {
   if (!s.running || s.paused || !s.hearts) return;
   if (s.reload > 0) {
@@ -246,7 +251,7 @@ export function step(s, dt, random = Math.random) {
   // avoids an extra frame after sums such as 1800 × 1/60.
   while (dt > epsilon) {
     if (!s.travel) {
-      const left = Math.max(sceneSeconds - s.sceneElapsed, timeToExit(s));
+      const left = timeUntilWalk(s);
       const leaving = dt + epsilon >= left;
       s.sceneElapsed =
         s.sceneElapsed + dt + epsilon >= sceneSeconds

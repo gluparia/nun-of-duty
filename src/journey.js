@@ -2,7 +2,7 @@ import { court, walk, throughDoor } from "./walk";
 import { doorway, renderBeyond } from "./doors";
 import * as T from "three";
 import { atmosphere } from "./atmosphere";
-import { finish, prepareInSlices } from "./preparation.js";
+import { finish, prepareForWalk } from "./preparation.js";
 import { bakeSteps, group, resetSeed, soft } from "./model";
 import { sky } from "./sky";
 import { yard, corridor } from "./yard";
@@ -227,43 +227,40 @@ export function journey(renderer, camera, players, rimLight) {
     renderer.domElement.dataset.place = route[current.index].id;
   }
   enter(current);
-  // Only one procedural builder can own the seeded stream and lantern list.
-  // The staging scene also owns any maps uploaded before a restart.
+  const data = renderer.domElement.dataset;
+  function ready(index) {
+    return !!exterior[index] || prepared?.index === index;
+  }
   function cancel() {
+    delete data.preparing;
+    delete data.travel;
     if (!pending) return;
     pending.job.cancel();
     release(pending);
     pending = undefined;
   }
-  function preload(index) {
-    if (pending || exterior[index]) return;
-    pending = { index, scene: new T.Scene() };
-    pending.job = prepareInSlices(district(pending, renderer));
-  }
   function prepare(index) {
-    if (prepared?.index === index) return;
-    if (prepared?.index > 1) release(prepared);
-    if (pending && pending.index !== index) cancel();
-    if (exterior[index]) {
-      prepared = exterior[index];
-      return;
+    if (ready(index)) return true;
+    if (!pending) {
+      data.preparing = route[index].id;
+      pending = { index, scene: new T.Scene() };
+      pending.job = prepareForWalk(district(pending, renderer));
     }
-    // A slow device or a jump in the clock can reach the door mid-build.
-    // Continue from the last completed step without extending the round.
-    preload(index);
-    prepared = pending.job.finish();
+    if (!pending.job.done) return false;
+    // Transfer ownership on a rendered frame. Its delta still belongs to
+    // the wait, so the first view of the walk starts at the original aim.
+    prepared = pending.job.value;
     pending = undefined;
+    delete data.preparing;
+    return true;
   }
   function render(s, t, yaw, pitch) {
     if (!s.travel) {
       if (current.index !== s.place) {
-        prepare(s.place);
-        enter(prepared);
+        enter(exterior[s.place] ?? prepared);
         prepared = undefined;
       }
-      if (renderer.domElement.dataset.travel)
-        delete renderer.domElement.dataset.travel;
-      if (s.sceneElapsed >= 1) preload((s.place + 1) % route.length);
+      if (data.travel) delete data.travel;
       current.animate(t);
       camera.position.set(0, 1.65, 0);
       camera.rotation.set(0.048 + pitch, yaw, 0);
@@ -271,9 +268,12 @@ export function journey(renderer, camera, players, rimLight) {
       return;
     }
     const { destination, elapsed } = s.travel;
-    if (!renderer.domElement.dataset.travel) {
-      prepare(destination);
-      renderer.domElement.dataset.travel = route[destination].id;
+    if (!data.travel) data.travel = route[destination].id;
+    if (!prepare(destination)) {
+      // Keep the last camera transform while flames, mist and falls animate.
+      current.animate(t);
+      renderer.render(current.scene, camera);
+      return;
     }
     const view = walk(s.place, elapsed, yaw, pitch, reduced.matches);
     current.animate(t, view.u);
@@ -290,14 +290,16 @@ export function journey(renderer, camera, players, rimLight) {
     const crossed = next.distance < 0.12;
     if (!crossed) renderer.render(current.scene, camera);
     if (opening > 0) {
-      prepared.animate(t);
+      const beyond = exterior[destination] ?? prepared;
+      beyond.animate(t);
       look(camera, next);
-      if (crossed) renderer.render(prepared.scene, camera);
-      else renderBeyond(renderer, camera, prepared);
+      if (crossed) renderer.render(beyond.scene, camera);
+      else renderBeyond(renderer, camera, beyond);
     }
   }
   return {
     render,
+    ready,
     get cover() {
       return current.cover;
     },

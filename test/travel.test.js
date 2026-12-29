@@ -10,7 +10,7 @@ import {
   sceneSeconds,
   travelSeconds,
 } from "../src/round.js";
-import { court, walk, throughDoor } from "../src/walk.js";
+import { court, walk, throughDoor, playableSeconds } from "../src/walk.js";
 
 const random = () => 0.5;
 test("at 30 seconds the final nun completes her retreat without a replacement", () => {
@@ -241,5 +241,75 @@ test("the walking camera clears the fountain and passes through each door once a
       previous = view;
     }
     assert.equal(crossings, index ? 1 : 0);
+  }
+});
+
+test("a slow frame stops at the final target even if it could skip the entire walk", () => {
+  const s = {
+    ...round(random),
+    place: 1,
+    running: true,
+    sceneElapsed: 29,
+    age: 1,
+  };
+  const ready = (index) => index < 2;
+  step(s, playableSeconds(s, 1, ready), random);
+  assert.equal(s.travel, null);
+  assert.equal(s.sceneElapsed, 30);
+  assert.equal(s.age, 2);
+  step(s, playableSeconds(s, 19, ready), random);
+  assert.deepEqual(s.travel, { destination: 2, elapsed: 0 });
+  const start = structuredClone(s);
+  step(s, playableSeconds(s, 20, ready), random);
+  assert.deepEqual(s, start);
+  step(
+    s,
+    playableSeconds(s, 4.399, () => true),
+    random,
+  );
+  assert.equal(s.place, 1);
+  step(
+    s,
+    playableSeconds(s, 0.001, () => true),
+    random,
+  );
+  assert.equal(s.place, 2);
+  assert.equal(s.sceneElapsed, 0);
+});
+
+test("a late kill cannot consume walking time before the destination is ready", () => {
+  const s = {
+    ...round(random),
+    place: 2,
+    running: true,
+    sceneElapsed: 30,
+    age: 1,
+  };
+  const score = hit(s, true, random);
+  assert.ok(score > 0);
+  assert.equal(
+    playableSeconds(s, 1, () => false),
+    0,
+  );
+  assert.equal(s.travel.elapsed, 0);
+  assert.equal(
+    playableSeconds(s, 1, () => true),
+    1,
+  );
+});
+
+test("both cached exterior destinations keep the leftover frame time", () => {
+  for (const place of [0, 4]) {
+    const s = {
+      ...round(random),
+      place,
+      running: true,
+      sceneElapsed: 29,
+      age: 3,
+    };
+    const ready = (index) => index < 2;
+    step(s, playableSeconds(s, 1.25, ready), random);
+    assert.equal(s.travel.elapsed, 0.25);
+    assert.equal(playableSeconds(s, 0.5, ready), 0.5);
   }
 });

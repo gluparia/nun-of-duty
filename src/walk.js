@@ -1,5 +1,13 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from "three";
-import { travelSeconds } from "./round.js";
+import { route, timeUntilWalk, travelSeconds } from "./round.js";
+
+// The wait belongs to the renderer. Never record it as game time. Stop even
+// a long frame at the first replay millisecond that ends this encounter.
+export function playableSeconds(s, seconds, ready) {
+  if (s.travel) return ready(s.travel.destination) ? seconds : 0;
+  if (ready((s.place + 1) % route.length)) return seconds;
+  return Math.min(seconds, Math.ceil(timeUntilWalk(s) * 1000) / 1000);
+}
 
 // Local ground coordinates in each district. Doors share a level sill and
 // the same forward axis as the lane on the other side, in that lane's frame.

@@ -44,3 +44,44 @@ export function prepareInSlices(steps, clock = window) {
     },
   };
 }
+
+// Unlike the background character warm-up, this job has a player waiting
+// for it. Post the next batch immediately but yield to animation and input
+// between batches. Close both ports on completion or on a restart.
+export function prepareForWalk(steps, clock = window) {
+  const { port1, port2 } = new clock.MessageChannel();
+  let result;
+  let last = clock.performance.now();
+  function close() {
+    port1.onmessage = null;
+    port1.close();
+    port2.close();
+  }
+  port1.onmessage = () => {
+    const now = clock.performance.now();
+    const budget = Math.min(80, Math.max(8, (now - last) / 4));
+    last = now;
+    let remaining = 128;
+    do {
+      result = steps.next();
+      if (result.done) {
+        close();
+        return;
+      }
+    } while (--remaining && clock.performance.now() - now < budget);
+    port2.postMessage(null);
+  };
+  port2.postMessage(null);
+  return {
+    get done() {
+      return result?.done === true;
+    },
+    get value() {
+      return result?.value;
+    },
+    cancel() {
+      close();
+      steps.return();
+    },
+  };
+}

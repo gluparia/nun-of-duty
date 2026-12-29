@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { record, body, head, refill, miss, batchSize } from "../src/replay.js";
 import { sessions } from "../server/validation.js";
+import { playableSeconds } from "../src/walk.js";
 import { pose, killPoints } from "../src/round.js";
 
 function fixture(seed) {
@@ -228,4 +229,35 @@ test("the server reproduces gold contacts and 8× points, and rejects a changed 
   assert.equal((await replay(game))?.score, s.score);
   game.events[index] = head;
   assert.equal(await replay(game), null);
+});
+
+test("waiting for a location consumes no recorded time and preserves score validation", async () => {
+  const { service, replay } = fixture(15438133);
+  const game = record(await service.start());
+  game.s.running = true;
+  let waits = 0,
+    ready = false;
+  function frame(dt) {
+    game.tick(playableSeconds(game.s, dt, (index) => index < 2 || ready));
+  }
+  for (let i = 0; i < 4000 && game.s.hearts; i++) {
+    frame(0.137);
+    const { s } = game;
+    if (!s.travel) ready = false;
+    if (s.travel?.destination >= 2 && !ready) {
+      const snapshot = structuredClone(s);
+      const events = [...game.events];
+      for (let j = 0; j < 10; j++) frame(1.5);
+      assert.deepEqual(s, snapshot);
+      assert.deepEqual(game.events, events);
+      assert.equal(game.act(miss), false);
+      ready = true;
+      waits++;
+    }
+    if (!s.score && s.age > 0.4 && !s.nun.zombie) game.act(head);
+  }
+  assert.ok(waits >= 1);
+  assert.equal(game.s.hearts, 0);
+  assert.ok(game.s.score > 0);
+  assert.equal((await replay(game)).score, game.s.score);
 });

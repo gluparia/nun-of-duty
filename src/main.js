@@ -16,6 +16,7 @@ import * as T from "three";
 import { prepareInSlices } from "./preparation.js";
 import { journey, releaseTree } from "./journey";
 import { shadow } from "./yard";
+import { playableSeconds } from "./walk.js";
 import { createBlood } from "./blood.js";
 import { createRadiance } from "./radiance.js";
 import { createFalls } from "./fall.js";
@@ -355,7 +356,8 @@ function draw(dt) {
     loading = s.reload > 0;
   const previous = s.nun,
     place = s.place;
-  game.tick(dt);
+  // Keep the environment clock and existing effects moving during the wait.
+  game.tick(playableSeconds(s, dt, places.ready));
   if (s.travel && !canvas.dataset.travel) {
     playfield.reset();
     aimX = yaw;

@@ -1,5 +1,6 @@
 import { atmosphere } from "./atmosphere";
 import * as T from "three";
+import { finish } from "./preparation.js";
 import {
   group,
   box,
@@ -412,18 +413,19 @@ export function yard(scene) {
     mist.scale.set(rand(5, 14), rand(1.2, 3.2), 1);
   }
   return {
-    cover: corridor(mesh),
+    cover: finish(corridor(mesh)),
     animate: atmosphere(mesh.material, flames, banks),
   };
 }
 
 // Only geometry in the playable corridor can occlude the target.
-export function corridor(mesh) {
+export function* corridor(mesh) {
   const geometry = new T.BufferGeometry();
   const positions = mesh.geometry.getAttribute("position"),
     index = mesh.geometry.index.array;
   const subset = [];
   for (let i = 0; i < index.length; i += 3) {
+    if (i % 12288 === 0) yield;
     let minX = Infinity,
       maxX = -Infinity,
       minY = Infinity,
@@ -451,6 +453,7 @@ export function corridor(mesh) {
       subset.push(index[i], index[i + 1], index[i + 2]);
   }
   geometry.setAttribute("position", positions);
+  geometry.boundingSphere = mesh.geometry.boundingSphere.clone();
   geometry.setIndex(subset);
   return new T.Mesh(geometry, mesh.material);
 }

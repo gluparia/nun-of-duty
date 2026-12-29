@@ -22,9 +22,10 @@ const ivory = "#c9b79b",
   oak = "#58312a",
   brass = "#c28742",
   dark = "#2a1d2d";
-export function front(world) {
+export function* front(world) {
   const { g, scene, flames, banks } = world;
   chapel(g, 0, -frontDepth, 0);
+  yield;
   for (const side of [-1, 1]) {
     // Low cloister wings frame the same rose window seen from the graves.
     const wall = group(g, side * 4, 0, -14, -0.25 * side);
@@ -109,7 +110,7 @@ export function front(world) {
   glow(scene, 8, 5, -13, 18, "#ff973c", 0.38);
 }
 
-function glass() {
+function* glass() {
   const c = canvas(512);
   c.translate(256, 256);
   c.fillStyle = "#160e26";
@@ -147,6 +148,7 @@ function glass() {
   petal(0, 0, 17, 17, "#fffddb");
   const data = c.getImageData(0, 0, 512, 512);
   for (let i = 0; i < data.data.length; i += 4) {
+    if (i % 65536 === 0) yield;
     const f = rand(0.74, 1.26);
     for (let j = 0; j < 3; j++) data.data[i + j] *= f;
   }
@@ -186,9 +188,9 @@ function shaft(scene, side, z) {
   return mesh;
 }
 
-export function nave(world) {
+export function* nave(world) {
   const { g, scene } = world;
-  const glassMat = glass();
+  const glassMat = yield* glass();
   const columns = "#97826d",
     stone = "#705d58",
     vault = "#342b3a";
@@ -210,6 +212,7 @@ export function nave(world) {
     box(g, stone, side * 7.6, 6, -8.5, 0.4, 12, 28);
     box(g, stone, side * 5, 6, 5.3, 5.2, 12, 0.4);
     for (let i = -1; i < 6; i++) {
+      yield;
       const z = -1.5 - i * 3.77;
       column(g, side * 3.84, z, 6.4, 0.44, columns, sandstone);
       column(g, side * 7.12, z, 7.8, 0.36, columns, sandstone);
@@ -261,6 +264,7 @@ export function nave(world) {
         cross(g, brass, x + i * 0.49, 0.71, z + 0.3, 0.27);
     }
     for (const z of [-4.18, -8.9, -13.38]) {
+      yield;
       const x = side * 2.05;
       tube(g, brass, x, 0.63, z, 0.087, 0.04, 1.24);
       tube(g, brass, x, 1.22, z, 0.22, 0.3, 0.086);

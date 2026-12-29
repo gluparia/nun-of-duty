@@ -23,7 +23,7 @@ const skies = {
   town: ["#191d53", "#754a94", "#ef7180", "#ffc477", -0.26, 0.22, "#413356"],
 };
 
-export function landscape(scene, id) {
+export function* landscape(scene, id) {
   const [zenith, middle, horizon, light, sx, sy, ridge] = skies[id];
   const c = canvas(2048, 1024);
   const sky = c.createLinearGradient(0, 40, 0, 515);
@@ -42,6 +42,7 @@ export function landscape(scene, id) {
   c.fillStyle = glare;
   c.fillRect(0, 0, 2048, 600);
   for (let i = 0; i < 100; i++) {
+    if (i % 8 === 0) yield;
     const x = rand(0, 2048),
       y = rand(28, 476);
     for (let j = 0; j < 14; j++) {
@@ -66,6 +67,7 @@ export function landscape(scene, id) {
   c.arc(sunX, sunY, 35, 0, Math.PI * 2);
   c.fill();
   for (let layer = 0; layer < 4; layer++) {
+    yield;
     c.beginPath();
     c.moveTo(0, 1024);
     let noise = 0;
@@ -98,7 +100,7 @@ export function landscape(scene, id) {
 
 // Fit one non-repeating floor to the playable corridor. Mortar, worn edges,
 // pools of light and directional shadows are painted in world coordinates.
-export function paving(scene, id) {
+export function* paving(scene, id) {
   const nave = id === "nave",
     garden = id === "garden",
     town = id === "town";
@@ -110,7 +112,8 @@ export function paving(scene, id) {
   const w = nave ? 0.92 : town ? 0.53 : 1.04,
     h = nave ? w : town ? 0.3 : 0.64;
   const color = town ? [309, 11, 37] : garden ? [36, 36, 69] : [20, 18, 56];
-  for (let i = 0; i < 32 / h; i++)
+  for (let i = 0; i < 32 / h; i++) {
+    if (i % 4 === 0) yield;
     for (let j = -1; j < 32 / w; j++) {
       const x = -16 + w * (j + (nave ? 0 : (i % 2) / 2)),
         z = -26 + h * i;
@@ -123,6 +126,8 @@ export function paving(scene, id) {
       c.fillStyle = "#19112136";
       c.fillRect(x, z + h - 0.053, w - 0.017, 0.038);
     }
+  }
+  yield;
   if (nave) {
     for (const [width, color] of [
       [3, "#4a1426"],
@@ -170,12 +175,22 @@ export function paving(scene, id) {
       }
   }
   c.restore();
-  const data = c.getImageData(0, 0, 1536, 1536);
-  for (let i = 0; i < data.data.length; i += 4) {
-    const v = rand(-9, 9);
-    for (let j = 0; j < 3; j++) data.data[i + j] += v;
+  // Read back the canvas once. Process 16 rows at a time in seed order.
+  yield;
+  const image = c.getImageData(0, 0, 1536, 1536);
+  const pixels = image.data;
+  const strip = 1536 * 16 * 4;
+  for (let row = 0; row < pixels.length; row += strip) {
+    yield;
+    for (let i = row; i < row + strip; i += 4) {
+      const v = rand(-9, 9);
+      pixels[i] += v;
+      pixels[i + 1] += v;
+      pixels[i + 2] += v;
+    }
   }
-  c.putImageData(data, 0, 0);
+  yield;
+  c.putImageData(image, 0, 0);
   const map = texture(c);
   map.anisotropy = 4;
   const floor = new T.Mesh(

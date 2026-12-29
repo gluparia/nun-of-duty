@@ -13,6 +13,7 @@ import { createRenderer } from "./renderer.ts";
 import { createLoop } from "./loop.ts";
 import { manageLifecycle } from "./lifecycle.ts";
 import * as T from "three";
+import { prepareInSlices } from "./preparation.js";
 import { journey, releaseTree } from "./journey";
 import { shadow } from "./yard";
 import { createBlood } from "./blood.js";
@@ -84,6 +85,7 @@ const view = createRenderer(canvas, camera, () => {
 });
 const { renderer } = view;
 const places = journey(renderer, camera, players, cast.rim);
+const warmCast = prepareInSlices(cast.warm(renderer));
 const rosary = rosaryView(
   renderer,
   matchMedia("(prefers-reduced-motion: reduce)"),
@@ -427,6 +429,8 @@ function cleanup() {
   clearTimeout(timeout);
   for (const button of document.querySelectorAll("button"))
     button.onclick = null;
+  warmCast.cancel();
+  players.add(cast.reserve);
   places.dispose();
   rosary.dispose();
   releaseTree(players, new Set([soft, ...cast.textures]));

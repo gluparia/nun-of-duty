@@ -1,5 +1,5 @@
 import * as T from "three";
-import { roster } from "./roster.js";
+import { looks, roster } from "./roster.js";
 import { glow, soft } from "./model.js";
 import { habit, animateHabit, alphaCutoff } from "./habit.js";
 import { crossing } from "./crossing.js";
@@ -52,9 +52,9 @@ export async function loadCast() {
   const models = new Map();
   let active;
 
-  function select({ look, zombie, golden, priest }) {
+  const reserve = new T.Group();
+  function model({ look, zombie, golden, priest }) {
     const key = look + (zombie ? ":zombie" : "");
-    if (active) active.mesh.visible = false;
     if (!models.has(key)) {
       let entry;
       if (priest) {
@@ -69,11 +69,33 @@ export async function loadCast() {
       }
       for (const socket of entry.sockets)
         glow(entry.rig.neck, ...socket, 0.146, "#ff1708", 1);
-      actor.add(entry.mesh);
+      reserve.add(entry.mesh);
       models.set(key, entry);
     }
-    active = models.get(key);
-    active.mesh.visible = true;
+    return models.get(key);
+  }
+
+  function select(nun) {
+    // Keep all inactive skeletons outside the per-frame matrix traversal.
+    if (active) reserve.add(active.mesh);
+    active = model(nun);
+    actor.add(active.mesh);
+  }
+
+  function* warm(renderer) {
+    for (const { map } of sheets.values()) {
+      renderer.initTexture(map);
+      yield;
+    }
+    for (const zombie of [false, true]) {
+      for (const look of looks) {
+        model({ look, zombie });
+        yield;
+      }
+    }
+    model({ look: "Priest", priest: true });
+    yield;
+    model({ look: "Golden", golden: true });
   }
 
   function intersect(ray) {
@@ -130,6 +152,8 @@ export async function loadCast() {
     lights: [keyLight, rim, fill, candle],
     rim,
     actor,
+    reserve,
+    warm,
     select,
     update,
     intersect,

@@ -2,14 +2,15 @@ import { court, walk, throughDoor } from "./walk";
 import { doorway, renderBeyond } from "./doors";
 import * as T from "three";
 import { atmosphere } from "./atmosphere";
-import { bake, group, resetSeed, soft } from "./model";
+import { finish, prepareInSlices } from "./preparation.js";
+import { bakeSteps, group, resetSeed, soft } from "./model";
 import { sky } from "./sky";
 import { yard, corridor } from "./yard";
 import { front, nave } from "./church";
 import { garden } from "./garden";
 import { town } from "./town";
 import { landscape, paving } from "./scenery";
-import { route, sceneSeconds } from "./round";
+import { route } from "./round";
 
 // Fog, illumination on the masonry, sunlight direction and character rim light.
 const settings = {
@@ -61,7 +62,7 @@ export function releaseTree(root, assets = new Set()) {
 }
 
 function release(world) {
-  world.cover.geometry.dispose();
+  world.cover?.geometry.dispose();
   releaseTree(world.scene);
 }
 
@@ -75,21 +76,29 @@ function surfaces(scene) {
   return result;
 }
 
-function buildLocation(index, scene) {
+function* buildLocation(index, scene) {
   resetSeed();
   const { id } = route[index];
   const { build, tint, light, rim } = settings[id];
   const world = { scene, g: group(), flames: [], banks: [] };
-  paving(scene, id);
-  const effects = build(world);
-  const mesh = bake(world.g, tint, light, id === "front" ? 0.13 : 0.32);
+  yield* paving(scene, id);
+  yield;
+  const effects = yield* build(world);
+  yield;
+  const mesh = yield* bakeSteps(
+    world.g,
+    tint,
+    light,
+    id === "front" ? 0.13 : 0.32,
+  );
   scene.add(mesh);
   const air = atmosphere(mesh.material, world.flames, world.banks);
+  yield;
   const open = doorway(scene, index, mesh.material.map);
   return {
     index,
     rim,
-    cover: corridor(mesh),
+    cover: yield* corridor(mesh),
     open,
     mesh,
     animate(t) {
@@ -110,8 +119,8 @@ function grounds() {
   resetSeed();
   const burial = yard(frame);
   const square = group(frame, court.x, 0, court.z, court.angle);
-  const plaza = buildLocation(1, square);
-  const dawn = landscape(square, "front");
+  const plaza = finish(buildLocation(1, square));
+  const dawn = finish(landscape(square, "front"));
   dawn.dome.visible = false;
   const day = { value: 0 };
   night.dome.material.onBeforeCompile = (shader) => {
@@ -162,20 +171,29 @@ function grounds() {
   }));
 }
 
-function district(index) {
-  const scene = new T.Scene();
+function* district(next, renderer) {
+  const { index, scene } = next;
   const { id } = route[index];
   const { fog, density } = settings[id];
   scene.background = new T.Color(fog);
   scene.fog = new T.FogExp2(fog, density);
-  const location = buildLocation(index, scene);
-  const clouds = id === "nave" ? null : landscape(scene, id);
+  const location = yield* buildLocation(index, scene);
+  next.cover = location.cover;
+  const clouds = id === "nave" ? null : yield* landscape(scene, id);
   const color = location.mesh.material.color.clone();
   const evening = new T.Color(1.42, 0.77, 1.09);
+  const materials = surfaces(scene);
+  const textures = new Set();
+  for (const surface of materials)
+    if (surface.map && surface.map !== soft) textures.add(surface.map);
+  for (const texture of textures) {
+    yield;
+    renderer.initTexture(texture);
+  }
   return {
     ...location,
     scene,
-    materials: surfaces(scene),
+    materials,
     animate(t, u = 0) {
       if (id === "garden")
         location.mesh.material.color.lerpColors(
@@ -198,7 +216,7 @@ export function journey(renderer, camera, players, rimLight) {
   const exterior = grounds();
   let current = exterior[0],
     prepared,
-    idle;
+    pending;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   function enter(next) {
     current.open?.(0);
@@ -209,31 +227,32 @@ export function journey(renderer, camera, players, rimLight) {
     renderer.domElement.dataset.place = route[current.index].id;
   }
   enter(current);
+  // Only one procedural builder can own the seeded stream and lantern list.
+  // The staging scene also owns any maps uploaded before a restart.
+  function cancel() {
+    if (!pending) return;
+    pending.job.cancel();
+    release(pending);
+    pending = undefined;
+  }
+  function preload(index) {
+    if (pending || exterior[index]) return;
+    pending = { index, scene: new T.Scene() };
+    pending.job = prepareInSlices(district(pending, renderer));
+  }
   function prepare(index) {
     if (prepared?.index === index) return;
     if (prepared?.index > 1) release(prepared);
-    prepared = exterior[index] ?? district(index);
-  }
-  function cancel() {
-    if (idle === undefined) return;
-    if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
-    else clearTimeout(idle);
-    idle = undefined;
-  }
-  function preload(s) {
-    if (idle !== undefined || prepared || s.sceneElapsed < sceneSeconds - 6)
+    if (pending && pending.index !== index) cancel();
+    if (exterior[index]) {
+      prepared = exterior[index];
       return;
-    const destination = (s.place + 1) % route.length;
-    if (exterior[destination]) return;
-    const work = () => {
-      idle = undefined;
-      prepare(destination);
-      for (const surface of prepared.materials)
-        if (surface.map) renderer.initTexture(surface.map);
-    };
-    idle = window.requestIdleCallback
-      ? window.requestIdleCallback(work, { timeout: 600 })
-      : setTimeout(work, 60);
+    }
+    // A slow device or a jump in the clock can reach the door mid-build.
+    // Continue from the last completed step without extending the round.
+    preload(index);
+    prepared = pending.job.finish();
+    pending = undefined;
   }
   function render(s, t, yaw, pitch) {
     if (!s.travel) {
@@ -244,7 +263,7 @@ export function journey(renderer, camera, players, rimLight) {
       }
       if (renderer.domElement.dataset.travel)
         delete renderer.domElement.dataset.travel;
-      preload(s);
+      if (s.sceneElapsed >= 1) preload((s.place + 1) % route.length);
       current.animate(t);
       camera.position.set(0, 1.65, 0);
       camera.rotation.set(0.048 + pitch, yaw, 0);
@@ -253,7 +272,6 @@ export function journey(renderer, camera, players, rimLight) {
     }
     const { destination, elapsed } = s.travel;
     if (!renderer.domElement.dataset.travel) {
-      cancel();
       prepare(destination);
       renderer.domElement.dataset.travel = route[destination].id;
     }

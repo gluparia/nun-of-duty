@@ -138,10 +138,11 @@ function clockTower(g) {
   cross(tower, trim, 0, 16.16, 0, 1.54);
 }
 
-export function town({ scene, g, flames }) {
+export function* town({ scene, g, flames }) {
   clockTower(g);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 4; i++) {
+      yield;
       const houseGroup = group(
         g,
         side * (6.32 + i * 0.42),
@@ -256,6 +257,7 @@ export function town({ scene, g, flames }) {
   box(g, "#353145", 0, -0.14, -31, 17, 0.22, 11);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 14; i++) {
+      yield;
       const x = side * rand(1.75, 5.9),
         z = rand(-35, -23);
       const h = rand(2.4, 6.22);
@@ -278,6 +280,7 @@ export function town({ scene, g, flames }) {
   }
   // Lines of bulbs across the street dip under their own weight.
   for (let row = 0; row < 4; row++) {
+    yield;
     const z = -5.82 - row * 4.11;
     const point = (x) => [
       x,

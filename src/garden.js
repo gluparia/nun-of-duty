@@ -94,7 +94,7 @@ function fountain({ scene, g }) {
   };
 }
 
-export function garden(world) {
+export function* garden(world) {
   const { scene, g } = world;
   box(g, "#66813c", 0, -0.14, -12, 72, 0.26, 60);
   for (let i = 0; i < 42; i++)
@@ -119,11 +119,14 @@ export function garden(world) {
       [6.18, -8.3, 5.4],
       [9.2, -11.7, 6.71],
       [4.85, -15.12, 5.9],
-    ])
+    ]) {
+      yield;
       orangeTree(g, side * x, z, h);
+    }
     for (let j = 0; j < 7; j++)
       cypress(g, side * rand(10, 14), rand(-13, 1), rand(4, 7.2));
     for (let j = 0; j < 4; j++) {
+      yield;
       const z = -3.45 - j * 3.36;
       column(g, side * 4.5, z, 3.84, 0.27, stone, trim);
       box(g, wood, side * 5.6, 3.86, z, 3.48, 0.24, 0.24);
@@ -169,6 +172,7 @@ export function garden(world) {
       const b = x * side;
       box(g, stone, b, 0.17, z, width, 0.34, 1.3);
       box(g, trim, b, 0.34, z, width + 0.16, 0.14, 1.45);
+      yield;
       bush(g, b, 0.41, z, width, 0.52, 1.13, roses, 84);
       pool(scene, b, z + 0.54, width * 1.93, 2.57);
     }
@@ -176,12 +180,15 @@ export function garden(world) {
       const x = side * (z < -8 ? 2.04 : 2.32);
       column(g, x, z, 0.95, 0.256, stone, trim);
       tube(g, stone, x, 1.12, z, 0.22, 0.43, 0.43, 14);
+      yield;
       bush(g, x, 1.29, z, 0.57, 0.18, 0.47, roses, 18);
     }
+    yield;
     bush(g, side * 8.5, 0, -6, 1.2, 1.3, 14, null, 116);
   }
   // Wrap the garden border around the two sides of the entry path.
   for (const side of [-1, 1]) {
+    yield;
     bush(g, side * 8.5, 0, 4.4, 1.2, 1.3, 7, null, 50);
     for (let i = 0; i < 10; i++)
       cypress(g, side * rand(9.7, 13), i * 1.22, rand(4.2, 7.6));

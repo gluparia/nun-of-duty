@@ -1,4 +1,5 @@
 import * as T from "three";
+import { finish } from "./preparation.js";
 export const V = (...a) => new T.Vector3(...a);
 let seed = 778;
 export function resetSeed() {
@@ -69,39 +70,89 @@ export function cross(g, c, x, y, z, h, w = 0.62) {
 }
 export const lights = [];
 // Bake moonlight, ground occlusion and lantern falloff into a single batch.
-export function bake(
+export function bake(...args) {
+  return finish(bakeSteps(...args));
+}
+
+// The exact falloff test below has a radius of sqrt(10). Keep lights in
+// insertion order in each strip, omitting only those outside that radius.
+function lightStrips(sources) {
+  const strips = new Map();
+  const radius = Math.sqrt(10);
+  for (const light of sources) {
+    const end = Math.floor(light.z + radius);
+    for (let z = Math.floor(light.z - radius); z <= end; z++) {
+      if (!strips.has(z)) strips.set(z, []);
+      strips.get(z).push(light);
+    }
+  }
+  return strips;
+}
+
+export function* bakeSteps(
   g,
   tint = [0.61, 0.85, 1.24],
   sunlight = [0.48, 0.88, -0.53],
   flameStrength = 1,
   grainMap,
 ) {
-  g.updateMatrixWorld(true);
-  const positions = [],
-    colors = [],
-    firelight = [],
-    uv = [],
-    indices = [],
+  // Count in scene order so the final buffers need no resizing or copies.
+  const stack = [g],
+    parts = [];
+  let vertices = 0,
+    indexCount = 0,
+    visited = 0;
+  while (stack.length) {
+    const o = stack.pop();
+    o.updateWorldMatrix(false, false);
+    for (let i = o.children.length - 1; i >= 0; i--) stack.push(o.children[i]);
+    if (o.geo) {
+      parts.push(o);
+      vertices += o.geo.attributes.position.count;
+      indexCount += o.geo.index.count;
+    }
+    if (++visited % 256 === 0) yield;
+  }
+  const positions = new T.Float32BufferAttribute(vertices * 3, 3),
+    colors = new T.Float32BufferAttribute(vertices * 3, 3),
+    firelight = new T.Float32BufferAttribute(vertices * 4, 4),
+    uv = new T.Float32BufferAttribute(vertices * 2, 2),
+    indices =
+      vertices > 65535
+        ? new Uint32Array(indexCount)
+        : new Uint16Array(indexCount),
     p = V(),
     n = V(),
     nm = new T.Matrix3(),
     base = new T.Color();
   const sun = V(...sunlight).normalize();
-  const sources = flameStrength ? lights : [];
-  g.traverse((o) => {
-    if (!o.geo) return;
+  const strips = lightStrips(flameStrength ? lights : []);
+  const empty = [];
+  const bounds = new T.Box3(),
+    point = V();
+  let vertex = 0,
+    cursor = 0;
+  for (const o of parts) {
     const { position, normal } = o.geo.attributes,
-      offset = positions.length / 3;
+      offset = vertex;
     nm.getNormalMatrix(o.matrixWorld);
     const lit = o.col[0] !== "!";
     base.set(lit ? o.col : o.col.slice(1));
-    for (let i = 0; i < position.count; i++) {
+    for (let i = 0; i < position.count; i++, vertex++) {
+      if (vertex % 2048 === 0) yield;
       p.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
-      positions.push(p.x, p.y, p.z);
-      uv.push((p.x + 0.57 * p.z) / 3, (p.y + 0.72 * p.z) / 3);
+      positions.setXYZ(vertex, p.x, p.y, p.z);
+      bounds.expandByPoint(point.fromBufferAttribute(positions, vertex));
+      uv.setXY(vertex, (p.x + 0.57 * p.z) / 3, (p.y + 0.72 * p.z) / 3);
       if (!lit) {
-        colors.push(base.r, base.g, base.b);
-        firelight.push(base.r * 0.32, base.g * 0.32, base.b * 0.32, 0);
+        colors.setXYZ(vertex, base.r, base.g, base.b);
+        firelight.setXYZW(
+          vertex,
+          base.r * 0.32,
+          base.g * 0.32,
+          base.b * 0.32,
+          0,
+        );
         continue;
       }
       n.fromBufferAttribute(normal, i).applyNormalMatrix(nm);
@@ -110,42 +161,56 @@ export function bake(
       const ao = 0.52 + 0.48 * Math.min(1, Math.max(0, p.y) * 1.8);
       const f = ao * (0.31 + key * 0.9 + fill * 0.33 + n.y * 0.12);
       let glow = 0;
-      for (const light of sources) {
+      for (const light of strips.get(Math.floor(p.z)) ?? empty) {
         const d = p.distanceToSquared(light);
         if (d < 10)
           glow +=
             Math.max(0, 1 / (0.36 + d) - 0.096) * (light.y < 1 ? 0.76 : 2.5);
       }
       glow *= flameStrength;
-      firelight.push(
+      firelight.setXYZW(
+        vertex,
         base.r * glow * 2.56,
         base.g * glow * 0.81,
         base.b * glow * 0.135,
         o.sways ? Math.max(0, p.y) : 0,
       );
-      colors.push(
+      colors.setXYZ(
+        vertex,
         base.r * f * tint[0],
         base.g * f * tint[1],
         base.b * f * tint[2],
       );
     }
-    for (const i of o.geo.index.array) indices.push(i + offset);
-  });
+    for (const i of o.geo.index.array) indices[cursor++] = i + offset;
+  }
+  yield;
   const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
+  // Match Three.js bounds before the first render or hit test needs them.
+  const center = bounds.getCenter(V());
+  let radiusSq = 0;
+  for (let i = 0; i < vertices; i++) {
+    if (i % 8192 === 0) yield;
+    radiusSq = Math.max(
+      radiusSq,
+      center.distanceToSquared(point.fromBufferAttribute(positions, i)),
+    );
+  }
+  geo.boundingSphere = new T.Sphere(center, Math.sqrt(radiusSq));
+  geo.setAttribute("position", positions);
+  geo.setAttribute("color", colors);
+  geo.setIndex(new T.BufferAttribute(indices, 1));
   const material = new T.MeshBasicMaterial({
     vertexColors: true,
     side: T.DoubleSide,
   });
-  geo.setAttribute("firelight", new T.Float32BufferAttribute(firelight, 4));
-  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  material.map = grainMap ?? makeGrain();
+  geo.setAttribute("firelight", firelight);
+  geo.setAttribute("uv", uv);
+  material.map = grainMap ?? (yield* makeGrain());
   material.color.setScalar(2.39);
   return new T.Mesh(geo, material);
 }
-function makeGrain() {
+function* makeGrain() {
   const grain = canvas(512);
   grain.fillStyle = "#eeeeee";
   grain.fillRect(0, 0, 512, 512);
@@ -153,8 +218,10 @@ function makeGrain() {
     const b = canvas(n),
       data = b.createImageData(n, n);
     for (let i = 0; i < n * n * 4; i += 4) {
+      if (i % 65536 === 0) yield;
       const value = rand(0, 255);
-      data.data.set([value, value, value, 255], i);
+      data.data[i] = data.data[i + 1] = data.data[i + 2] = value;
+      data.data[i + 3] = 255;
     }
     b.putImageData(data, 0, 0);
     grain.globalAlpha = n === 512 ? 0.19 : 0.13;

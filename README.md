@@ -152,6 +152,8 @@ Use Node 24 LTS and npm 11. From this checkout, run `npm ci` then `npm run dev`.
 
 The TypeScript renderer, animation loop and lifecycle modules manage pixel density, elapsed time, visibility, WebGL recovery and teardown. The JavaScript game modules build the scene and map motion and pointer events to the camera. The round simulation is independent of the renderer. The HUD and pause menu use HTML so that touch controls size independently of the drawing buffer.
 
+The renderer reuses the drawing buffer when the viewport and both pixel dimensions stay the same. WebGL recovery always sets the buffer size again. The animation loop excludes scene preparation and pauses from the frame rate measurement. It collects a fresh second of frames before it adjusts resolution again. Animation time and the resolution limits stay the same.
+
 The [Rosary model](src/rosary) uses a separate 3D camera in the lower right. The renderer clears depth after the world pass, so the scenery cannot cut through the hand. Only the world camera and the character meshes participate in aiming. The prop has four opaque meshes and shares a material across the engraved metal, glove and beads. The colour of the reflections changes at each location.
 
 The hand jolts during a jam. The enamel glows red and a wisp of smoke rises. During a reload the wrist turns, the pendant swings and the gold ornament rotates with the six indicators. Both sequences use the game clock. Reduce Motion suppresses the swing, recoil, smoke and flash. The camera lowers the model during a walk.

@@ -300,6 +300,9 @@ export function journey(renderer, camera, players, rimLight) {
   return {
     render,
     ready,
+    get preparing() {
+      return !!pending;
+    },
     get cover() {
       return current.cover;
     },

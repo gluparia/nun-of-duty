@@ -423,9 +423,7 @@ function draw(dt) {
   reticle.classList.toggle("head", !!contact?.headshot);
   if (!s.hearts) pause();
 }
-const loop = createLoop(draw, (fps) => {
-  if (!s.paused) view.adapt(fps);
-});
+const loop = createLoop(draw, view.adapt, () => !s.paused && !places.preparing);
 function cleanup() {
   controls.abort();
   clearTimeout(timeout);
@@ -470,7 +468,7 @@ orient();
 const dispose = manageLifecycle(
   canvas,
   loop,
-  view.resize,
+  view.restore,
   cleanup,
   (lost) => report(lost ? ui.recovery : ""),
   portrait,
